@@ -1,38 +1,103 @@
 # Simulação Gamma
 
-Protótipo acadêmico de um framework de mitigação de deepfakes: uma rede social (mock) e um gerador de imagens, com um front e uma API.
+Prova de conceito de um framework de mitigação de deepfakes, formada por uma rede social simulada (Y), um gerador de imagens, um front e uma API. Este documento segue as camadas do rascunho do framework e indica o que o protótipo faz em cada uma.
+
+Situação de cada item: **Implementado**, **Simplificado** (versão reduzida ou substituta) ou **Não implementado**.
 
 ## Arquitetura
 
 | Pasta | Conteúdo | Onde roda |
 |---|---|---|
-| `frontend` | Next.js: início, `/rede` e `/gerador` | Vercel |
-| `backend` | API em TypeScript (rede social e gerador) | PC + Tailscale Funnel |
-| `database` | `schema.sql` e `gerador.sql` | Neon |
+| `frontend` | Next.js com início, `/rede` e `/gerador` | Vercel |
+| `backend` | API em TypeScript (rede social e gerador) | Computador local, com Tailscale Funnel |
+| `database` | `schema.sql`, `gerador.sql`, `cascata.sql` | Neon (PostgreSQL com pgvector) |
 
-Serviços externos: Cloudflare Workers AI (geração) e Sightengine (detecção).
-O TrustMark não coube nos 512 MB do plano gratuito do Render, por isso a API roda localmente.
+Serviços externos: Cloudflare Workers AI (FLUX.1 schnell) gera as imagens e a Sightengine estima se uma imagem é artificial. A API roda localmente porque excedeu a memória do plano gratuito do Render.
 
-## Regras para publicar imagens
+O gerador (agente de IA) e a rede social são módulos separados da mesma aplicação. A rede social só consulta o registro do gerador, sem ler a autoria, mas ambos dividem servidor, banco e contas.
 
-| Situação | Resultado |
-|---|---|
-| Bloqueada pela moderação | Recusada |
-| C2PA íntegro e registrado | Publica como "Gerado por IA" |
-| C2PA ausente ou inválido, com TrustMark e PDQ do mesmo registro | Publica como "Gerado por IA" |
-| Só TrustMark ou só correspondência visual | Retida para revisão humana |
-| Sem identificadores e detectada como artificial | Recusada |
-| Sem identificadores e considerada natural | Publica |
+## Fluxo de uma imagem
 
-## Busca em cascata
+```mermaid
+flowchart TD
+  P[Prompt] --> G{Guardrail}
+  G -- recusado --> X[Registro de recusa]
+  G -- aceito --> I[Imagem gerada]
+  I --> M[TrustMark, depois C2PA, depois PDQ]
+  M --> R[(Registro e índice)]
 
-1. C2PA e TrustMark (consulta direta).
-2. PDQ em índice de Hamming.
-3. SSCD em índice vetorial (pgvector), para selecionar até 5 candidatos.
-4. ORB com verificação geométrica, só nos candidatos.
-5. Revisão humana quando há apenas o TrustMark ou apenas a correspondência visual.
+  U[Upload na rede social] --> B{Está bloqueada?}
+  B -- sim --> N[Recusada]
+  B -- não --> C{C2PA íntegro e registrado?}
+  C -- sim --> IA[Publica com rótulo de IA]
+  C -- não --> D{TrustMark e correspondência visual do mesmo registro?}
+  D -- sim --> IA
+  D -- só um deles --> H[Retida para revisão humana]
+  D -- nenhum --> E{Detector indica IA?}
+  E -- sim --> N
+  E -- não --> OK[Publica]
+```
 
-O modelo SSCD (cerca de 98 MB, exportação de terceiros em ONNX, hash conferido) é baixado no primeiro uso.
+A "correspondência visual" é obtida em cascata, do teste mais barato ao mais caro:
+
+1. **PDQ**, por distância de Hamming de até 31 bits em 256. A imagem é consultada sem margens lisas, em 8 variantes (rotações e espelhamento) e também inteira. Hashes com qualidade abaixo de 50 são ignorados.
+2. **SSCD**, um vetor de 512 números comparado em índice vetorial, seleciona até 5 candidatos com similaridade mínima de 0,35.
+3. **ORB com homografia** confirma, só nesses candidatos, que as duas imagens compartilham a mesma região. Exige ao menos 15 pontos consistentes. É o que permite reconhecer recortes.
+
+O TrustMark é lido na imagem como chegou e nas rotações de 90, 180 e 270 graus. O código só vale se existir no registro.
+
+## Camadas do framework
+
+### Transversal: garantias fundamentais (Simplificado)
+A autoria fica em tabela separada, sem índice por usuário, e nunca é devolvida à rede social. O autor pode contestar o rótulo e casos ambíguos vão para uma pessoa. Não há controle de acesso por papéis no banco, e a imagem sem vínculo é enviada à Sightengine, uma empresa externa.
+
+### 1. Governança
+| Item | Situação | Como funciona |
+|---|---|---|
+| Limites legais | Simplificado | Regras fixas no código |
+| Filtragem de dataset | Não implementado | O modelo de geração vem pronto |
+| Guardrails de prompt | Simplificado | Lista de palavras, contornável por variações de escrita |
+| Teste de modelo | Não implementado | Não há bateria de testes dos guardrails |
+
+### 2. Identificação
+| Item | Situação | Como funciona |
+|---|---|---|
+| Marca d'água (SynthID no rascunho) | Simplificado | TrustMark Q, com código de 61 bits por imagem |
+| C2PA | Simplificado | Manifesto assinado com certificado de teste, sem emissor confiável |
+| Perceptual ID | Implementado | PDQ, o hash do Meta ThreatExchange, complementado por SSCD e ORB |
+| Armazenamento | Simplificado | `gerador.midias` não permite alteração nem exclusão; `gerador.autoria` e `gerador.indice` não têm essa trava |
+
+### 3. Mediação
+| Item | Situação | Como funciona |
+|---|---|---|
+| Verificação de identificadores | Implementado | Sobre o arquivo original, antes da compressão |
+| Análise de veracidade | Simplificado | Escore da Sightengine, usado quando não há vínculo com o registro |
+| Análise de risco | Simplificado | IA com tema sensível na legenda é risco alto; IA sem esse tema, moderado; demais, baixo. Não considera o histórico da conta |
+| Registro de circulação | Implementado | Log em JSON encadeado por SHA-256 |
+
+O rascunho determina que o escore probabilístico nunca condene sozinho. **O protótipo diverge nesse ponto:** uma imagem sem identificadores com escore igual ou acima de `LIMIAR` é recusada.
+
+### 4. Controle
+| Item | Situação | Como funciona |
+|---|---|---|
+| Rótulo de IA | Implementado | "Gerado por IA" na interface |
+| Controle de alcance | Simplificado | Risco alto ou caso parcial fica visível só para o autor e moderadores, e fora das hashtags em alta |
+| Varredura algorítmica | Não implementado | Posts já publicados não são reavaliados |
+
+### 5. Resposta
+| Item | Situação | Como funciona |
+|---|---|---|
+| Canal de denúncia | Implementado | Botões Denunciar e Contestar |
+| Revisão humana | Simplificado | Moderador mantém ou remove, sem mapas de calor |
+| Bloqueio de reupload | Implementado | A imagem removida entra no índice e é buscada pela mesma cascata |
+| Cofre forense | Simplificado | Tabela sem alteração nem exclusão. Guarda a versão comprimida, não o arquivo bruto, e não é WORM |
+
+### 6. Responsabilidade
+| Item | Situação | Como funciona |
+|---|---|---|
+| Relatório de transparência | Simplificado | `/transparencia` mostra contagem de eventos e a integridade do log |
+| API de interoperabilidade | Não implementado | Há uma única plataforma |
+| Cold storage de auditoria | Simplificado | O mesmo log do banco, com cadeia de hashes em vez de árvore de Merkle e sem política de retenção |
 
 ## Pré-requisitos
 
@@ -101,6 +166,8 @@ Expand-Archive -Path c2pa.zip -DestinationPath node_modules\@contentauth\c2pa-no
 Remove-Item c2pa.zip
 ```
 
+Repita a correção sempre que um `npm install` trouxer o erro de volta.
+
 ### Outros
 
 | Sintoma | Verificar |
@@ -115,11 +182,13 @@ Remove-Item c2pa.zip
 2. Publique com o texto "urgente, eleição": deve sair rotulada e com alcance limitado.
 3. Em Moderação, remova o post e reenvie a imagem: deve ser bloqueada.
 4. Publique uma foto sua: deve passar.
+5. Gere outra imagem, recorte uma parte e publique: deve ir para Moderação.
 
 ## Limitações
-- O certificado C2PA é de teste, sem emissor confiável.
-- Do Meta ThreatExchange é usado o hash PDQ (8 variantes dihedral, recorte de margens lisas e qualidade mínima 50), sem conexão com a rede de compartilhamento. Imagens quase lisas não são comparadas por hash.
-- Aceitar C2PA inválido permite edições que preservem a marca e o hash.
-- O detector pode errar, e o framework recomenda que o escore não condene sozinho.
-- O filtro de prompts é uma lista de palavras, o cofre não é WORM e não há limite de tentativas de login.
-- Gerador e rede social são módulos da mesma aplicação.
+- Nada foi medido em grande escala. O índice vetorial é aproximado e a cascata foi testada com poucas imagens sintéticas.
+- Aceitar C2PA inválido permite edições que preservem a marca e o identificador visual.
+- Imagens quase lisas, colagens e edições fortes podem escapar da comparação.
+- O detector pode recusar fotos verdadeiras e deixar passar imagens de IA.
+- O modelo SSCD é uma exportação ONNX de terceiros.
+- Do Meta ThreatExchange não há conexão com a rede de compartilhamento.
+- Não há limite de tentativas de login.
