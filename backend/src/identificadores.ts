@@ -8,18 +8,76 @@ const JPEG = 'image/jpeg';
 
 // ---------- PDQ ----------
 let pdqPronto: Promise<unknown> | undefined;
-export async function pdq(bruto: Buffer): Promise<string> {
+const QUALIDADE_MINIMA = 50; // a referência da Meta descarta hashes com qualidade 49 ou menor
+
+/** Caixa sem as margens de cor quase uniforme. Cada lado é avaliado sozinho, então não depende da orientação. */
+async function caixaUtil(bruto: Buffer) {
+  const { data, info } = await sharp(bruto).flatten().toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
+  let x0 = 0, y0 = 0, x1 = info.width - 1, y1 = info.height - 1;
+  const lisa = (inicio: number, passo: number, total: number) => {
+    let min = 255, max = 0;
+    for (let k = 0; k < total; k++) {
+      const v = data[inicio + k * passo];
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    return max - min <= 25;
+  };
+  for (let mudou = true; mudou && x1 - x0 > 32 && y1 - y0 > 32; ) {
+    mudou = false;
+    if (lisa(y0 * info.width + x0, 1, x1 - x0 + 1)) { y0++; mudou = true; }
+    if (lisa(y1 * info.width + x0, 1, x1 - x0 + 1)) { y1--; mudou = true; }
+    if (lisa(y0 * info.width + x0, info.width, y1 - y0 + 1)) { x0++; mudou = true; }
+    if (lisa(y0 * info.width + x1, info.width, y1 - y0 + 1)) { x1--; mudou = true; }
+  }
+  const sobrou = x1 - x0 > 32 && y1 - y0 > 32; // imagem quase toda lisa fica sem recorte
+  return sobrou ? { left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } : null;
+}
+
+async function pixels(bruto: Buffer, recortar: boolean) {
+  const base = sharp(bruto).flatten().toColourspace('srgb');
+  const caixa = recortar ? await caixaUtil(bruto) : null;
+  return (caixa ? base.extract(caixa) : base).raw().toBuffer({ resolveWithObject: true });
+}
+
+/** Devolve '' quando a qualidade é baixa demais para uma comparação confiável. */
+async function calcular(data: Buffer, width: number, height: number) {
   await (pdqPronto ??= PDQ.init());
-  const { data, info } = await sharp(bruto).flatten().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true });
-  return PDQ.toHex(PDQ.hash({ data: new Uint8Array(data), width: info.width, height: info.height, channels: 3 }).hash);
+  const r = PDQ.hash({ data: new Uint8Array(data), width, height, channels: 3 });
+  return r.quality >= QUALIDADE_MINIMA ? PDQ.toHex(r.hash) : '';
+}
+
+/** Hash único, usado no registro e na lista de bloqueio. */
+export async function pdq(bruto: Buffer): Promise<string> {
+  const { data, info } = await pixels(bruto, true);
+  return calcular(data, info.width, info.height);
+}
+
+/** Usado na consulta: 8 variantes dihedral da imagem recortada, mais a imagem sem recorte. */
+export async function variantesPdq(bruto: Buffer): Promise<string[]> {
+  const { data, info } = await pixels(bruto, true);
+  const raw = { width: info.width, height: info.height, channels: 3 as const };
+  const hashes: string[] = [];
+  for (const espelhar of [false, true])
+    for (const angulo of [0, 90, 180, 270]) {
+      let s = sharp(data, { raw }).rotate(angulo);
+      if (espelhar) s = s.flop();
+      const v = await s.raw().toBuffer({ resolveWithObject: true });
+      hashes.push(await calcular(v.data, v.info.width, v.info.height));
+    }
+  const inteira = await pixels(bruto, false);
+  hashes.push(await calcular(inteira.data, inteira.info.width, inteira.info.height));
+  return hashes.filter(Boolean);
 }
 
 /** Distância de até 31 bits, em 256, é o limite recomendado pela Meta. */
-export function parecido(a: string, b: string) {
-  if (a.length !== 64 || b.length !== 64) return false;
-  let diferentes = 0;
-  for (let x = BigInt('0x' + a) ^ BigInt('0x' + b); x; x >>= 1n) diferentes += Number(x & 1n);
-  return diferentes <= 31;
+export function parecido(hashes: string[], alvo: string) {
+  if (alvo.length !== 64) return false;
+  return hashes.some((h) => {
+    let diferentes = 0;
+    for (let x = BigInt('0x' + h) ^ BigInt('0x' + alvo); x; x >>= 1n) diferentes += Number(x & 1n);
+    return diferentes <= 31;
+  });
 }
 
 // ---------- TrustMark (os modelos são baixados da Adobe no primeiro uso) ----------
@@ -36,9 +94,19 @@ export async function marcar(bruto: Buffer) {
   return { imagem, codigo };
 }
 
-export async function lerMarca(bruto: Buffer): Promise<string | null> {
+/**
+ * Lê a imagem como chegou e, se preciso, girada em 90, 180 e 270 graus. O espelhamento dispensa leitura
+ * própria, pois o modelo foi treinado com flip. Só vale um código que exista no registro.
+ */
+export async function lerMarca(bruto: Buffer, registrados: Set<string>): Promise<string | null> {
+  if (!registrados.size) return null;
   const tm = await trustmark(); // falha ao carregar o modelo é erro, não "sem marca"
-  return tm.decode(bruto).catch(() => null);
+  for (const angulo of [0, 90, 180, 270]) {
+    const imagem = angulo ? await sharp(bruto).rotate(angulo).png().toBuffer() : bruto;
+    const codigo = await tm.decode(imagem).catch(() => null); // BCH não recuperou a carga
+    if (codigo && registrados.has(codigo)) return codigo;
+  }
+  return null;
 }
 
 // ---------- C2PA ----------

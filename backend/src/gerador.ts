@@ -33,14 +33,14 @@ export async function registrarMidia(db: PoolClient, m: Awaited<ReturnType<typeo
 }
 
 /** Única porta que a rede social usa: somente leitura, sem autoria. */
-export async function consultar(db: PoolClient, bruto: Buffer, hash: string) {
+export async function consultar(db: PoolClient, bruto: Buffer, hashes: string[]) {
   const { rows } = await db.query('select id,pdq,trustmark from gerador.midias');
-  const marca = await lerMarca(bruto);
+  const marca = await lerMarca(bruto, new Set<string>(rows.map((m) => m.trustmark)));
   const id = sha256(bruto);
   // C2PA: manifesto íntegro e arquivo idêntico a um que este gerador registrou
   const c2pa = rows.some((m) => m.id === id) && (await c2paIntegro(bruto));
   // Sem C2PA: exige TrustMark e PDQ apontando para o MESMO registro
-  const ambos = rows.some((m) => m.trustmark === marca && parecido(m.pdq, hash));
-  const algum = rows.some((m) => m.trustmark === marca || parecido(m.pdq, hash));
+  const ambos = rows.some((m) => m.trustmark === marca && parecido(hashes, m.pdq));
+  const algum = rows.some((m) => m.trustmark === marca || parecido(hashes, m.pdq));
   return { credenciado: c2pa || ambos, ia: c2pa || algum };
 }

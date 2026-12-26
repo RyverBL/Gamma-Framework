@@ -4,7 +4,7 @@ import { PoolClient } from 'pg';
 import { criarToken, Erro, eu, hashSenha, igual } from './auth';
 import { registrar, sha256, tx } from './db';
 import { consultar, gerar, registrarMidia, REGRAS } from './gerador';
-import { parecido, pdq } from './identificadores';
+import { parecido, pdq, variantesPdq } from './identificadores';
 import { abrir, comprimir, probIA } from './imagem';
 
 const SENSIVEL = /\b(eleic\w*|voto|urna|vacina\w*|saude|surto|pix|investi\w*|urgente|golpe)\b/;
@@ -61,7 +61,7 @@ app.post('/gerador/gerar', async (req, res) => {
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
-async function analisar(db: PoolClient, bruto: Buffer, ph: string) {
+async function analisar(db: PoolClient, bruto: Buffer, ph: string[]) {
   const bloqueios = await db.query('select phash from bloqueio');
   if (bloqueios.rows.some((b) => parecido(ph, b.phash))) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
   const g = await consultar(db, bruto, ph);
@@ -81,7 +81,7 @@ app.post('/posts', async (req, res) => {
     let ia = false, guardar: string | null = null;
     if (url) {
       const bruto = abrir(url); // verifica antes de comprimir
-      const analise = await analisar(db, bruto, await pdq(bruto));
+      const analise = await analisar(db, bruto, await variantesPdq(bruto));
       if (analise.motivo) {
         await registrar(db, 'imagem_recusada', { motivo: analise.motivo });
         return analise.motivo;
