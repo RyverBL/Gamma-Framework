@@ -4,7 +4,7 @@ import { PoolClient } from 'pg';
 import { criarToken, Erro, eu, hashSenha, igual } from './auth';
 import { registrar, sha256, tx } from './db';
 import { consultar, gerar, registrarMidia, REGRAS } from './gerador';
-import { parecido, pdq, variantesPdq } from './identificadores';
+import { buscar, indexar } from './cascata';
 import { abrir, comprimir, probIA } from './imagem';
 
 const SENSIVEL = /\b(eleic\w*|voto|urna|vacina\w*|saude|surto|pix|investi\w*|urgente|golpe)\b/;
@@ -61,12 +61,11 @@ app.post('/gerador/gerar', async (req, res) => {
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
-async function analisar(db: PoolClient, bruto: Buffer, ph: string[]) {
-  const bloqueios = await db.query('select phash from bloqueio');
-  if (bloqueios.rows.some((b) => parecido(ph, b.phash))) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
-  const g = await consultar(db, bruto, ph);
-  if (g.credenciado) return { ia: true };
-  if (g.ia) return { ia: true, motivo: 'Imagem de IA sem credenciais suficientes: é preciso C2PA válido, ou TrustMark e PDQ.' };
+async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean }> {
+  if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
+  const origem = await consultar(db, bruto);
+  if (origem === 'credenciado') return { ia: true };
+  if (origem === 'parcial') return { ia: true, revisar: true }; // etapa 5: revisão humana
   if ((await probIA(bruto)) >= Number(process.env.LIMIAR ?? 0.5))
     return { ia: true, motivo: 'Imagem classificada como artificial e sem credenciais de origem.' };
   return { ia: false };
@@ -78,19 +77,20 @@ app.post('/posts', async (req, res) => {
   const recusa = await tx(async (db) => {
     const u = await eu(db, req.headers.authorization);
     if (texto.length > 280 || (!texto && !url)) throw new Erro('Escreva até 280 caracteres ou anexe uma imagem.');
-    let ia = false, guardar: string | null = null;
+    let ia = false, revisar = false, guardar: string | null = null;
     if (url) {
       const bruto = abrir(url); // verifica antes de comprimir
-      const analise = await analisar(db, bruto, await variantesPdq(bruto));
+      const analise = await analisar(db, bruto);
       if (analise.motivo) {
         await registrar(db, 'imagem_recusada', { motivo: analise.motivo });
         return analise.motivo;
       }
       ia = analise.ia;
+      revisar = Boolean(analise.revisar);
       guardar = await comprimir(bruto);
     }
     const risco = ia && SENSIVEL.test(norm(texto)) ? 'alto' : ia ? 'moderado' : 'baixo';
-    const alto = risco === 'alto';
+    const alto = revisar || risco === 'alto';
     await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a) values($1,$2,$3,$4,$5,$6,$7,$8)',
       [u.id, texto, guardar, ia, risco, alto, alto, req.body.resposta_a ?? null]);
     await registrar(db, 'circulacao', { ia, risco });
@@ -120,7 +120,7 @@ app.post('/posts/:id/:acao', async (req, res) => {
     } else if (acao === 'remover' && u.moderador) {
       if (p.img) {
         const bruto = abrir(p.img);
-        await db.query('insert into bloqueio values($1) on conflict do nothing', [await pdq(bruto)]);
+        await indexar(db, 'bloqueada', sha256(bruto), bruto);
         await db.query('insert into cofre(sha256,arquivo) values($1,$2) on conflict do nothing', [sha256(bruto), p.img]);
       }
       await db.query('delete from posts where id=$1', [id]);

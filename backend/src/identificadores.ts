@@ -98,13 +98,12 @@ export async function marcar(bruto: Buffer) {
  * Lê a imagem como chegou e, se preciso, girada em 90, 180 e 270 graus. O espelhamento dispensa leitura
  * própria, pois o modelo foi treinado com flip. Só vale um código que exista no registro.
  */
-export async function lerMarca(bruto: Buffer, registrados: Set<string>): Promise<string | null> {
-  if (!registrados.size) return null;
+export async function lerMarca(bruto: Buffer, existe: (codigo: string) => Promise<boolean>): Promise<string | null> {
   const tm = await trustmark(); // falha ao carregar o modelo é erro, não "sem marca"
   for (const angulo of [0, 90, 180, 270]) {
     const imagem = angulo ? await sharp(bruto).rotate(angulo).png().toBuffer() : bruto;
     const codigo = await tm.decode(imagem).catch(() => null); // BCH não recuperou a carga
-    if (codigo && registrados.has(codigo)) return codigo;
+    if (codigo && (await existe(codigo))) return codigo;
   }
   return null;
 }

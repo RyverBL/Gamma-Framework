@@ -9,8 +9,10 @@
   },
   "dependencies": {
     "@contentauth/c2pa-node": "^0.12.5",
+    "@techstark/opencv-js": "^5.0.0-release.1",
     "cors": "^2.8.6",
     "express": "^5.3.0",
+    "onnxruntime-node": "^1.31.1",
     "pdq-wasm": "^0.3.9",
     "pg": "^8.23.1",
     "sharp": "^0.35.6"

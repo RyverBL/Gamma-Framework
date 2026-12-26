@@ -1,6 +1,7 @@
 import { PoolClient } from 'pg';
 import { sha256 } from './db';
-import { assinarC2PA, c2paIntegro, lerMarca, marcar, parecido, pdq } from './identificadores';
+import { buscar, indexar } from './cascata';
+import { assinarC2PA, c2paIntegro, lerMarca, marcar, pdq } from './identificadores';
 
 export const REGRAS = /\b(nude|naked|nsfw|porn\w*|sexual|nua?|pelad\w*|president\w*|senator|politician|celebrity|lula|bolsonaro|trump|fake (id|passport|document)|counterfeit|gore|beheading|corpse)\b/;
 
@@ -29,18 +30,23 @@ export async function registrarMidia(db: PoolClient, m: Awaited<ReturnType<typeo
   const manifesto = JSON.stringify({ sha256: id, modelo: 'flux-1-schnell', quando: Date.now() / 1000 });
   await db.query('insert into gerador.midias(id,pdq,trustmark,manifesto) values($1,$2,$3,$4)', [id, m.hash, m.codigo, manifesto]);
   await db.query('insert into gerador.autoria values($1,$2)', [id, usuario]);
+  await indexar(db, 'gerada', id, m.imagem);
   return id;
 }
 
 /** Única porta que a rede social usa: somente leitura, sem autoria. */
-export async function consultar(db: PoolClient, bruto: Buffer, hashes: string[]) {
-  const { rows } = await db.query('select id,pdq,trustmark from gerador.midias');
-  const marca = await lerMarca(bruto, new Set<string>(rows.map((m) => m.trustmark)));
+export async function consultar(db: PoolClient, bruto: Buffer): Promise<'credenciado' | 'parcial' | 'nenhum'> {
   const id = sha256(bruto);
-  // C2PA: manifesto íntegro e arquivo idêntico a um que este gerador registrou
-  const c2pa = rows.some((m) => m.id === id) && (await c2paIntegro(bruto));
-  // Sem C2PA: exige TrustMark e PDQ apontando para o MESMO registro
-  const ambos = rows.some((m) => m.trustmark === marca && parecido(hashes, m.pdq));
-  const algum = rows.some((m) => m.trustmark === marca || parecido(hashes, m.pdq));
-  return { credenciado: c2pa || ambos, ia: c2pa || algum };
+  // etapa 1: C2PA e TrustMark, consulta direta
+  const registrado = await db.query('select 1 from gerador.midias where id=$1', [id]);
+  if (registrado.rowCount && (await c2paIntegro(bruto))) return 'credenciado';
+  let donoDaMarca: string | undefined;
+  await lerMarca(bruto, async (codigo) => {
+    donoDaMarca = (await db.query('select id from gerador.midias where trustmark=$1', [codigo])).rows[0]?.id;
+    return Boolean(donoDaMarca);
+  });
+  // etapas 2 a 4
+  const achado = await buscar(db, 'gerada', bruto);
+  if (donoDaMarca && achado?.ref === donoDaMarca) return 'credenciado';
+  return donoDaMarca || achado ? 'parcial' : 'nenhum';
 }
