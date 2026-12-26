@@ -7,17 +7,6 @@ export function abrir(url: string): Buffer {
   return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 }
 
-export async function phash(bruto: Buffer): Promise<string> {
-  const p = await sharp(bruto).flatten().resize(9, 8, { fit: 'fill' }).toColourspace('b-w').raw().toBuffer()
-    .catch(() => { throw new Erro('Imagem inválida.'); });
-  let bits = '';
-  for (let y = 0; y < 8; y++)
-    for (let x = 0; x < 8; x++) bits += p[y * 9 + x] > p[y * 9 + x + 1] ? '1' : '0';
-  return bits;
-}
-
-export const perto = (a: string, b: string) => [...a].filter((bit, i) => bit !== b[i]).length <= 8;
-
 export async function comprimir(bruto: Buffer) {
   const jpg = await sharp(bruto).rotate().flatten({ background: '#fff' })
     .resize(800, 800, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();

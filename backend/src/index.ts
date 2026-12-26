@@ -4,7 +4,8 @@ import { PoolClient } from 'pg';
 import { criarToken, Erro, eu, hashSenha, igual } from './auth';
 import { registrar, sha256, tx } from './db';
 import { consultar, gerar, registrarMidia, REGRAS } from './gerador';
-import { abrir, comprimir, perto, phash, probIA } from './imagem';
+import { parecido, pdq } from './identificadores';
+import { abrir, comprimir, probIA } from './imagem';
 
 const SENSIVEL = /\b(eleic\w*|voto|urna|vacina\w*|saude|surto|pix|investi\w*|urgente|golpe)\b/;
 const norm = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\x00-\x7f]/g, '');
@@ -51,22 +52,21 @@ app.post('/gerador/gerar', async (req, res) => {
     return { u, recusado };
   });
   if (recusado) throw new Erro('Pedido vazio ou recusado pelas regras de geração.');
-  const bruto = await gerar(texto).catch((e) => {
+  const midia = await gerar(texto).catch((e) => {
     console.error(e);
     throw new Erro('Gerador indisponível ou cota diária esgotada.', 503);
   });
-  const ph = await phash(bruto);
-  await tx(async (db) => registrar(db, 'geracao', { midia: await registrarMidia(db, bruto, ph, u.id) }));
-  res.json({ img: `data:image/jpeg;base64,${bruto.toString('base64')}` });
+  await tx(async (db) => registrar(db, 'geracao', { midia: await registrarMidia(db, midia, u.id) }));
+  res.json({ img: `data:image/jpeg;base64,${midia.imagem.toString('base64')}` });
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
 async function analisar(db: PoolClient, bruto: Buffer, ph: string) {
   const bloqueios = await db.query('select phash from bloqueio');
-  if (bloqueios.rows.some((b) => perto(ph, b.phash))) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
-  const g = await consultar(db, ph, sha256(bruto));
+  if (bloqueios.rows.some((b) => parecido(ph, b.phash))) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
+  const g = await consultar(db, bruto, ph);
   if (g.credenciado) return { ia: true };
-  if (g.ia) return { ia: true, motivo: 'Imagem de IA alterada: as credenciais não conferem. Envie o arquivo original.' };
+  if (g.ia) return { ia: true, motivo: 'Imagem de IA sem credenciais suficientes: é preciso C2PA válido, ou TrustMark e PDQ.' };
   if ((await probIA(bruto)) >= Number(process.env.LIMIAR ?? 0.5))
     return { ia: true, motivo: 'Imagem classificada como artificial e sem credenciais de origem.' };
   return { ia: false };
@@ -81,7 +81,7 @@ app.post('/posts', async (req, res) => {
     let ia = false, guardar: string | null = null;
     if (url) {
       const bruto = abrir(url); // verifica antes de comprimir
-      const analise = await analisar(db, bruto, await phash(bruto));
+      const analise = await analisar(db, bruto, await pdq(bruto));
       if (analise.motivo) {
         await registrar(db, 'imagem_recusada', { motivo: analise.motivo });
         return analise.motivo;
@@ -120,7 +120,7 @@ app.post('/posts/:id/:acao', async (req, res) => {
     } else if (acao === 'remover' && u.moderador) {
       if (p.img) {
         const bruto = abrir(p.img);
-        await db.query('insert into bloqueio values($1) on conflict do nothing', [await phash(bruto)]);
+        await db.query('insert into bloqueio values($1) on conflict do nothing', [await pdq(bruto)]);
         await db.query('insert into cofre(sha256,arquivo) values($1,$2) on conflict do nothing', [sha256(bruto), p.img]);
       }
       await db.query('delete from posts where id=$1', [id]);
