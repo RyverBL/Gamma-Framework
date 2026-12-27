@@ -24,7 +24,7 @@ export default function Gerador() {
 
   return (
     <div id="login">
-      <Link href="/">← Voltar</Link>
+      <Link href="/simulador">← Voltar</Link>
       <h2>Gerador de imagens</h2>
       <textarea placeholder="Descreva a imagem, em inglês" maxLength={280} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       <button className="go" disabled={ocupado} onClick={gerar}>{ocupado ? 'Gerando...' : 'Gerar'}</button>

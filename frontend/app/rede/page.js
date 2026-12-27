@@ -54,7 +54,7 @@ export default function Home() {
         {menu('following', 'Seguindo')}
         {eu.moderador && menu('mod', 'Moderação')}
         <button onClick={transparencia}>Transparência</button>
-        <Link href="/">Trocar aplicação</Link>
+        <Link href="/simulador">Trocar aplicação</Link>
         <button onClick={sair}>Sair</button>
       </aside>
       <main>

@@ -1,0 +1,30 @@
+.landing { max-width: 1040px; margin: auto; padding: 0 24px 80px; font-family: 'Instrument Sans', system-ui, sans-serif; }
+.landing header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.landing .marca, .landing .acoes { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.landing a { color: var(--ink); text-decoration: none; }
+.landing .logo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.1rem; }
+.landing a.principal { background: var(--solid); color: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 500; }
+.landing section { padding-top: 96px; }
+.landing h1 { font-size: clamp(2.4rem, 6.5vw, 4.4rem); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; color: var(--ink); max-width: 15ch; margin: 0 0 24px; }
+.landing h2 { font-size: clamp(1.6rem, 3.5vw, 2.3rem); letter-spacing: -.02em; line-height: 1.15; margin: 0 0 8px; }
+.landing section > p { color: var(--mute); max-width: 60ch; font-size: 1.1rem; margin: 0 0 28px; }
+.landing .painel { display: grid; grid-template-columns: 260px 1fr; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+.landing .casos { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-right: 1px solid var(--line); }
+.landing .casos button { text-align: left; border-color: transparent; background: none; }
+.landing .casos button[aria-pressed='true'] { background: var(--tint); color: var(--ac); }
+.landing .leitura { padding: 12px 24px 24px; }
+.landing .leitura p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.landing .leitura b { font-weight: 500; color: var(--mute); }
+.landing .leitura b.sim { color: var(--ac); }
+.landing .leitura strong { display: block; margin-top: 24px; font-size: 1.35rem; font-weight: 600; }
+.landing ol { padding: 0; margin: 0; counter-reset: camada; list-style: none; }
+.landing li { counter-increment: camada; display: grid; grid-template-columns: 40px 220px 1fr; align-items: baseline; border-top: 1px solid var(--line); padding: 20px 0; }
+.landing li::before { content: counter(camada); color: var(--ac); }
+.landing li h3, .landing li p { margin: 0; font-size: 1.05rem; }
+.landing li p { color: var(--mute); }
+@media (max-width: 700px) {
+  .landing .painel { grid-template-columns: 1fr; }
+  .landing .casos { border-right: 0; border-bottom: 1px solid var(--line); }
+  .landing li { grid-template-columns: 32px 1fr; }
+  .landing li p { grid-column: 2; margin-top: 6px; }
+}
