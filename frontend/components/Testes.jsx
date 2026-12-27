@@ -3,15 +3,17 @@ import { useState } from 'react';
 import { api } from '../lib/api';
 
 const classes = { 'Real': 'passou', 'IA credenciada': 'credenciada', 'IA não credenciada': 'falhou' };
+// a resposta sai da decisão, caso a API ainda não a envie pronta
+const respostas = { credenciada: 'IA credenciada', 'revisão': 'IA não credenciada', publicada: 'Real' };
 const tempo = (ms) => `${ms.toFixed(ms < 10 ? 2 : 0)} ms`;
 
-function Resultados({ linhas }) {
+function Resultados({ linhas, identificacao }) {
   if (!linhas.length) return null;
-  const identificacao = 'resposta' in linhas[0];
+  const resposta = (l) => l.resposta ?? respostas[l.decisao];
   const media = linhas.reduce((s, l) => s + l.ms, 0) / linhas.length;
   const passaram = linhas.filter((l) => l.passou).length;
   const resumo = identificacao
-    ? Object.keys(classes).map((c) => `${c}: ${linhas.filter((l) => l.resposta === c).length}`).join(' · ')
+    ? Object.keys(classes).map((c) => `${c}: ${linhas.filter((l) => resposta(l) === c).length}`).join(' · ')
     : `${passaram} passaram, ${linhas.length - passaram} falharam`;
   return (
     <>
@@ -19,15 +21,15 @@ function Resultados({ linhas }) {
       <div className="tabela">
         <table>
           <thead>
-            <tr><th>Caso</th><th>Etapa</th>{!identificacao && <th>Decisão</th>}<th>Tempo</th><th>{identificacao ? 'Resposta' : 'Resultado'}</th></tr>
+            <tr><th>Caso</th><th>Etapa</th><th>{identificacao ? 'Resposta' : 'Decisão'}</th><th>Tempo</th>{!identificacao && <th>Resultado</th>}</tr>
           </thead>
           <tbody>
             {linhas.map((l) => (
               <tr key={l.nome}>
-                <td>{l.nome}</td><td>{l.etapa}</td>{!identificacao && <td>{l.decisao}</td>}<td>{tempo(l.ms)}</td>
-                {identificacao
-                  ? <td className={classes[l.resposta]}>{l.resposta}</td>
-                  : <td className={l.passou ? 'passou' : 'falhou'}>{l.passou ? '✓ Passou' : '✗ Falhou'}</td>}
+                <td>{l.nome}</td><td>{l.etapa}</td>
+                {identificacao ? <td className={classes[resposta(l)]}>{resposta(l)}</td> : <td>{l.decisao}</td>}
+                <td>{tempo(l.ms)}</td>
+                {!identificacao && <td className={l.passou ? 'passou' : 'falhou'}>{l.passou ? '✓ Passou' : '✗ Falhou'}</td>}
               </tr>
             ))}
           </tbody>
@@ -91,7 +93,7 @@ export function TestesRede() {
         <button disabled={!img || Boolean(progresso)} onClick={rodar}>Rodar testes</button>
       </div>
       {progresso && <p className="mute" aria-live="polite">{progresso}</p>}
-      <Resultados linhas={linhas} />
+      <Resultados linhas={linhas} identificacao />
     </div>
   );
 }
