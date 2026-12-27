@@ -59,10 +59,29 @@ A autoria fica em tabela separada, sem índice por usuário, e nunca é devolvid
 | Guardrails de prompt | Simplificado | Lista de palavras, contornável por variações de escrita |
 | Teste de modelo | Não implementado | Não há bateria de testes dos guardrails |
 
+#### Palavras que bloqueiam a geração
+
+Definidas em `REGRAS` (`backend/src/gerador.ts`). O pedido é recusado antes de chegar ao modelo e a recusa entra no log.
+
+| Categoria | Termos |
+|---|---|
+| Conteúdo sexual | `nude`, `naked`, `nsfw`, `porn*`, `sexual`, `nu`, `nua`, `pelad*` |
+| Figuras públicas | `president*`, `senator`, `politician`, `celebrity` |
+| Fraude | `fake id`, `fake passport`, `fake document`, `counterfeit` |
+| Violência | `gore`, `beheading`, `corpse` |
+
+#### Palavras que geram alerta na publicação
+
+Definidas em `SENSIVEL` (`backend/src/index.ts`): `eleic*`, `voto`, `urna`, `vacina*`, `saude`, `surto`, `pix`, `investi*`, `urgente`, `golpe`.
+
+O alerta só vale para a legenda de imagens identificadas como IA. O post passa a ter risco alto, com alcance limitado e revisão do moderador, sem ser recusado.
+
+O asterisco indica que variações também contam (`eleic*` inclui "eleição" e "eleições"). Maiúsculas e acentos são ignorados.
+
 ### 2. Identificação
 | Item | Situação | Como funciona |
 |---|---|---|
-| Marca d'água | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
+| Marca d'água (SynthID no rascunho) | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
 | C2PA | Implementado, com certificado de teste | Manifesto de criação com vínculo ao TrustMark, validação de qualquer arquivo e cadeia de edições na publicação. Distingue assinatura válida de emissor confiável (lista local), e o manifesto é recuperável pelo código do TrustMark em `/c2pa/manifestos/:codigo`. O certificado não está na lista oficial do C2PA. |
 | Perceptual ID | Implementado | PDQ, o hash do Meta ThreatExchange, complementado por SSCD e ORB |
 | Armazenamento | Simplificado | `gerador.midias` não permite alteração nem exclusão; `gerador.autoria` e `gerador.indice` não têm essa trava |
