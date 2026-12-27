@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import Decisao from '../components/Decisao';
-import ThemeToggle from '../components/ThemeToggle';
 import './landing.css';
 
 const camadas = [
@@ -15,14 +14,6 @@ const camadas = [
 export default function Inicio() {
   return (
     <div className="landing">
-      <header>
-        <Link href="/" className="logo"><img src="/logo.png" alt="" width="30" height="28" />Gamma</Link>
-        <div className="marca">
-          <Link href="/simulador" className="principal">Abrir simulador</Link>
-          <ThemeToggle />
-        </div>
-      </header>
-
       <main>
         <section className="abre">
           <h1>Saber de onde veio uma imagem antes que ela circule</h1>
