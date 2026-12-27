@@ -1,28 +1,24 @@
 'use client';
 import { useState } from 'react';
+import { useIdioma } from './Idioma';
 
-const casos = [
-  { nome: 'Original do gerador', sinais: [1, 1, 1], resultado: 'Publica com o rótulo “Gerado por IA”' },
-  { nome: 'Captura de tela', sinais: [0, 1, 1], resultado: 'Publica com o rótulo “Gerado por IA”' },
-  { nome: 'Só a marca ou só o visual', sinais: [0, 1, 0], resultado: 'Fica retida até a revisão de uma pessoa' },
-  { nome: 'IA sem vínculo', sinais: [0, 0, 0], resultado: 'É recusada se o detector indicar IA' },
-];
-const sinais = ['C2PA íntegro e registrado', 'Marca d’água TrustMark', 'Correspondência visual'];
+const marcas = [[1, 1, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]];
 
 export default function Decisao() {
   const [i, setI] = useState(0);
+  const { t } = useIdioma();
   return (
     <div className="painel">
       <div className="casos">
-        {casos.map((c, n) => (
-          <button key={c.nome} aria-pressed={n === i} onClick={() => setI(n)}>{c.nome}</button>
+        {t.casos.map(([nome], n) => (
+          <button key={n} aria-pressed={n === i} onClick={() => setI(n)}>{nome}</button>
         ))}
       </div>
       <div className="leitura" aria-live="polite">
-        {sinais.map((s, n) => (
-          <p key={s}><span>{s}</span><b className={casos[i].sinais[n] ? 'sim' : ''}>{casos[i].sinais[n] ? 'Encontrado' : 'Ausente'}</b></p>
+        {t.sinais.map((s, n) => (
+          <p key={s}><span>{s}</span><b className={marcas[i][n] ? 'sim' : ''}>{marcas[i][n] ? t.sim : t.nao}</b></p>
         ))}
-        <strong>{casos[i].resultado}</strong>
+        <strong>{t.casos[i][1]}</strong>
       </div>
     </div>
   );

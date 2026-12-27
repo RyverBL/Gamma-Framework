@@ -50,3 +50,12 @@ a{color:var(--ac)}
 .topo a.principal{background:var(--solid);color:#fff;padding:8px 14px;border-radius:8px;font-weight:500}
 .app aside{top:81px}
 html{scroll-padding-top:72px}
+.topo a.ativa{color:var(--ac)}
+.idioma{position:relative}
+.idioma>button{height:38px;display:flex;align-items:center;gap:6px}
+.idioma ul{position:absolute;right:0;top:44px;margin:0;padding:6px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:160px}
+.idioma li button{width:100%;display:flex;align-items:center;gap:10px;border-color:transparent}
+@media(max-width:600px){.topo>div{padding:0 12px}.topo nav{gap:8px}.topo .logo span{display:none}.topo a{font-size:.85rem}}
+body{min-height:100vh;display:flex;flex-direction:column}
+.landing,.app,#login{width:100%}
+.rodape{margin-top:auto;border-top:1px solid var(--line);padding:24px;text-align:center;color:var(--mute);font-size:.9rem}

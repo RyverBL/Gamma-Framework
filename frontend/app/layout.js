@@ -1,4 +1,6 @@
+import Footer from '../components/Footer';
 import Header from '../components/Header';
+import Idioma from '../components/Idioma';
 import './globals.css';
 
 export const metadata = { title: 'Gamma', description: 'Protótipo de um framework de mitigação de deepfakes.' };
@@ -14,8 +16,11 @@ export default function Layout({ children }) {
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" />
       </head>
       <body>
-        <Header />
-        {children}
+        <Idioma>
+          <Header />
+          {children}
+          <Footer />
+        </Idioma>
       </body>
     </html>
   );
