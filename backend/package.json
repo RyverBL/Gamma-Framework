@@ -5,7 +5,9 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsc && node --env-file=.env dist/index.js"
+    "dev": "tsc && node --env-file=.env dist/index.js",
+    "bateria": "tsc && node --env-file=.env dist/bateria.js",
+    "testar-guardrails": "tsc && node dist/teste-guardrails.js"
   },
   "dependencies": {
     "@contentauth/c2pa-node": "^0.12.5",

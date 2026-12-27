@@ -115,19 +115,25 @@ export async function indexar(db: PoolClient, tipo: Tipo, ref: string, bruto: Bu
 }
 
 /** Etapas caras só rodam quando as baratas falham, e nunca contra a base inteira. */
-export async function buscar(db: PoolClient, tipo: Tipo, bruto: Buffer): Promise<{ ref: string; etapa: 'pdq' | 'sscd+orb' } | null> {
+export async function buscar(db: PoolClient, tipo: Tipo, bruto: Buffer, tempos: Record<string, number> = {}): Promise<{ ref: string; etapa: 'pdq' | 'sscd+orb' } | null> {
+  let inicio = performance.now();
+  const marcar = (etapa: string) => { tempos[etapa] = performance.now() - inicio; inicio = performance.now(); };
   for (const hash of await variantesPdq(bruto)) {
     const { rows } = await db.query(
       'select ref, pdq <~> $2::bit(256) as distancia from gerador.indice where tipo=$1 and pdq is not null order by pdq <~> $2::bit(256) limit 1',
       [tipo, bits(hash)]);
-    if (rows[0] && Number(rows[0].distancia) <= 31) return { ref: rows[0].ref, etapa: 'pdq' };
+    if (rows[0] && Number(rows[0].distancia) <= 31) { marcar('pdq'); return { ref: rows[0].ref, etapa: 'pdq' }; }
   }
+  marcar('pdq');
   const { rows } = await db.query(
     'select ref,pontos,descritores, 1 - (emb <=> $2) as similaridade from gerador.indice where tipo=$1 and emb is not null order by emb <=> $2 limit 5',
     [tipo, JSON.stringify(await embedding(bruto))]);
+  marcar('sscd');
   const candidatos = rows.filter((r) => Number(r.similaridade) >= SIMILARIDADE_MINIMA);
   if (!candidatos.length) return null;
   const consulta = await orb(bruto);
-  for (const c of candidatos) if (await mesmaCena(consulta, c)) return { ref: c.ref, etapa: 'sscd+orb' };
-  return null;
+  let achado: { ref: string; etapa: 'sscd+orb' } | null = null;
+  for (const c of candidatos) if (await mesmaCena(consulta, c)) { achado = { ref: c.ref, etapa: 'sscd+orb' }; break; }
+  marcar('orb');
+  return achado;
 }

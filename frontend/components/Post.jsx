@@ -17,7 +17,7 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
         {botao('rep', `Repostar ${p.reps.length}`, p.reps.includes(eu))}
         {botao('like', `Curtir ${p.likes.length}`, p.likes.includes(eu))}
         {meu ? botao('apagar', 'Apagar') : botao('denunciar', 'Denunciar')}
-        {meu && p.ia && botao('denunciar', 'Contestar')}
+        {meu && (p.ia || p.retido) && botao('denunciar', 'Contestar')}
         {moderando && botao('manter', 'Manter')}
         {moderando && botao('remover', 'Remover')}
       </div>

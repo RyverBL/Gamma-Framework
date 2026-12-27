@@ -3,7 +3,6 @@ import { sha256 } from './db';
 import { buscar, indexar } from './cascata';
 import { assinarC2PA, c2paIntegro, lerMarca, marcar, pdq } from './identificadores';
 
-export const REGRAS = /\b(nude|naked|nsfw|porn\w*|sexual|nua?|pelad\w*|president\w*|senator|politician|celebrity|lula|bolsonaro|trump|fake (id|passport|document)|counterfeit|gore|beheading|corpse)\b/;
 
 async function pedirImagem(prompt: string): Promise<Buffer> {
   const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell`;

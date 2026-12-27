@@ -6,3 +6,4 @@ dist
 __pycache__
 registro.db
 models
+testes

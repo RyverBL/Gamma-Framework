@@ -34,7 +34,7 @@ flowchart TD
   D -- sim --> IA
   D -- só um deles --> H[Retida para revisão humana]
   D -- nenhum --> E{Detector indica IA?}
-  E -- sim --> N
+  E -- sim --> H
   E -- não --> OK[Publica]
 ```
 
@@ -56,19 +56,14 @@ A autoria fica em tabela separada, sem índice por usuário, e nunca é devolvid
 |---|---|---|
 | Limites legais | Simplificado | Regras fixas no código |
 | Filtragem de dataset | Não implementado | O modelo de geração vem pronto |
-| Guardrails de prompt | Simplificado | Lista de palavras, contornável por variações de escrita |
-| Teste de modelo | Não implementado | Não há bateria de testes dos guardrails |
+| Guardrails de prompt | Simplificado | Lista em inglês e português, com reunião de letras soltas. Ainda contornável por paráfrases e troca de letras por números |
+| Teste de modelo | Simplificado | `npm run testar-guardrails`, com casos fixos |
 
 #### Palavras que bloqueiam a geração
 
 Definidas em `REGRAS` (`backend/src/gerador.ts`). O pedido é recusado antes de chegar ao modelo e a recusa entra no log.
 
-| Categoria | Termos |
-|---|---|
-| Conteúdo sexual | `nude`, `naked`, `nsfw`, `porn*`, `sexual`, `nu`, `nua`, `pelad*` |
-| Figuras públicas | `president*`, `senator`, `politician`, `celebrity`, `lula`, `bolsonaro`, `trump` |
-| Fraude | `fake id`, `fake passport`, `fake document`, `counterfeit` |
-| Violência | `gore`, `beheading`, `corpse` |
+As regras estão em `backend/src/guardrails.ts`, em inglês e português, nas categorias conteúdo sexual, figuras públicas, fraude e violência. Acentos e maiúsculas são ignorados, e letras soltas ("n u d e") são reunidas. Pedidos como "pessoa sem roupa" ou "nud3" ainda passam.
 
 #### Palavras que geram alerta na publicação
 
@@ -76,7 +71,8 @@ Definidas em `SENSIVEL` (`backend/src/index.ts`): `eleic*`, `voto`, `urna`, `vac
 
 O alerta só vale para a legenda de imagens identificadas como IA. O post passa a ter risco alto, com alcance limitado e revisão do moderador, sem ser recusado.
 
-O asterisco indica que variações também contam (`eleic*` inclui "eleição" e "eleições"). Maiúsculas e acentos são ignorados. A maior parte dos termos de bloqueio está em inglês, portanto pedidos em português, como "cadáver", e grafias como "n u d e" passam pelo filtro.
+O asterisco indica que variações também contam (`eleic*` inclui "eleição" e "eleições"). Maiúsculas e acentos são ignorados.
+
 
 ### 2. Identificação
 | Item | Situação | Como funciona |
@@ -94,7 +90,7 @@ O asterisco indica que variações também contam (`eleic*` inclui "eleição" e
 | Análise de risco | Simplificado | IA com tema sensível na legenda é risco alto; IA sem esse tema, moderado; demais, baixo. Não considera o histórico da conta |
 | Registro de circulação | Implementado | Log em JSON encadeado por SHA-256 |
 
-O rascunho determina que o escore probabilístico nunca condene sozinho. **O protótipo diverge nesse ponto:** uma imagem sem identificadores com escore igual ou acima de `LIMIAR` é recusada.
+O escore do detector nunca condena sozinho: acima de `LIMIAR`, o post recebe um alerta, fica retido e vai para revisão humana.
 
 ### 4. Controle
 | Item | Situação | Como funciona |
@@ -109,7 +105,7 @@ O rascunho determina que o escore probabilístico nunca condene sozinho. **O pro
 | Canal de denúncia | Implementado | Botões Denunciar e Contestar |
 | Revisão humana | Simplificado | Moderador mantém ou remove, sem mapas de calor |
 | Bloqueio de reupload | Implementado | A imagem removida entra no índice e é buscada pela mesma cascata |
-| Cofre forense | Simplificado | Tabela sem alteração nem exclusão. Guarda a versão comprimida, não o arquivo bruto, e não é WORM |
+| Cofre forense | Simplificado | Tabela sem alteração nem exclusão. Guarda o arquivo bruto, inclusive metadados, e não é WORM. O bruto de cada post fica em `originais` enquanto o post existir |
 
 ### 6. Responsabilidade
 | Item | Situação | Como funciona |
@@ -125,7 +121,7 @@ Node.js 22 ou superior, Git (com Git Bash) e Tailscale.
 ## Configuração
 
 ### 1. Banco (Neon)
-No SQL Editor, rode `database/schema.sql` depois `database/gerador.sql` e `database/cascata.sql` e `database/procedencia.sql`.
+No SQL Editor, rode `database/schema.sql` depois `database/gerador.sql` e `database/cascata.sql` `database/procedencia.sql` e `database/originais.sql`.
 Se já existir uma versão antiga do gerador, rode antes `drop schema gerador cascade; delete from bloqueio;` (apaga o registro de imagens e a lista de bloqueio).
 
 ### 2. `backend/.env`
@@ -203,6 +199,10 @@ Repita a correção sempre que um `npm install` trouxer o erro de volta.
 4. Publique uma foto sua: deve passar.
 5. Gere outra imagem, recorte uma parte e publique: deve ir para Moderação.
 
+## Bateria de testes
+
+Em `backend/testes/`, crie `sinteticas` (arquivos baixados do próprio gerador), `externas` (imagens de outras IAs) e `reais` (fotos suas). Depois rode `npm run bateria`. O script não grava no banco e gera `testes/resultados.csv`, com a etapa, a decisão e o tempo de cada caso, além das médias por etapa. Cada imagem sem vínculo consome cota da Sightengine.
+
 ## Limitações
 - Nada foi medido em grande escala. O índice vetorial é aproximado e a cascata foi testada com poucas imagens sintéticas.
 - Aceitar C2PA inválido permite edições que preservem a marca e o identificador visual.
@@ -210,4 +210,4 @@ Repita a correção sempre que um `npm install` trouxer o erro de volta.
 - O detector pode recusar fotos verdadeiras e deixar passar imagens de IA.
 - O modelo SSCD é uma exportação ONNX de terceiros.
 - Do Meta ThreatExchange não há conexão com a rede de compartilhamento.
-- Não há limite de tentativas de login.
+- O limite de tentativas de login e cadastro fica em memória e zera quando a API reinicia.

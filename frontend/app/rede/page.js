@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Composer from '../../components/Composer';
 import Login from '../../components/Login';
 import Post from '../../components/Post';
+import { TestesRede } from '../../components/Testes';
 import RightPanel from '../../components/RightPanel';
 import { api, getToken, setToken } from '../../lib/api';
 
@@ -59,6 +60,7 @@ export default function Home() {
       </aside>
       <main>
         <Composer resposta={resposta} onCancel={() => setResposta(null)} onPosted={() => { setResposta(null); carregar(); }} />
+        {eu.moderador && <TestesRede />}
         {visiveis.map((p) => (
           <Post key={p.id} post={p} eu={eu.nome} moderando={aba === 'mod'} onReply={setResposta}
             onAction={(id, acao) => agir(`/posts/${id}/${acao}`)} />

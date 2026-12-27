@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Login from '../../components/Login';
+import { TestesGerador } from '../../components/Testes';
 import { api, getToken } from '../../lib/api';
 
 export default function Gerador() {
@@ -23,6 +24,7 @@ export default function Gerador() {
   if (!logado) return <Login onLogin={() => setLogado(true)} />;
 
   return (
+    <>
     <div id="login">
       <Link href="/simulador">← Voltar</Link>
       <h2>Gerador de imagens</h2>
@@ -35,5 +37,7 @@ export default function Gerador() {
         </>
       )}
     </div>
+    <TestesGerador />
+    </>
   );
 }

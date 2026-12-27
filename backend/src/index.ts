@@ -3,7 +3,11 @@ import express, { NextFunction, Request, Response } from 'express';
 import { PoolClient } from 'pg';
 import { criarToken, Erro, eu, hashSenha, igual } from './auth';
 import { registrar, sha256, tx } from './db';
-import { consultar, gerar, registrarMidia, REGRAS } from './gerador';
+import { consultar, gerar, registrarMidia, } from './gerador';
+import { bloqueado, CASOS } from './guardrails';
+import { classificar, transformacoes } from './testes';
+import sharp from 'sharp';
+import { limitar } from './limite';
 import { buscar, indexar } from './cascata';
 import { abrir, comprimir, probIA } from './imagem';
 import { lerC2PA, reassinarC2PA } from './identificadores';
@@ -12,10 +16,11 @@ const SENSIVEL = /\b(eleic\w*|voto|urna|vacina\w*|saude|surto|pix|investi\w*|urg
 const norm = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\x00-\x7f]/g, '');
 
 const app = express();
+app.set('trust proxy', 'loopback'); // o Funnel repassa o IP do visitante
 app.use(cors({ origin: process.env.FRONT_URL }));
 app.use(express.json({ limit: '12mb' }));
 
-app.post('/cadastro', async (req, res) => {
+app.post('/cadastro', limitar(5), async (req, res) => {
   const nome = String(req.body.nome ?? ''), senha = String(req.body.senha ?? '');
   if (!/^[a-z0-9_]{2,15}$/.test(nome) || senha.length < 8)
     throw new Erro('Nome: 2 a 15 letras minúsculas, números ou _. Senha: mínimo 8.');
@@ -25,7 +30,7 @@ app.post('/cadastro', async (req, res) => {
   res.json(criarToken(id));
 });
 
-app.post('/login', async (req, res) => {
+app.post('/login', limitar(10), async (req, res) => {
   const u = await tx(async (db) => (await db.query('select id,senha from usuarios where nome=$1', [String(req.body.nome)])).rows[0]);
   if (!u || !igual(u.senha, hashSenha(String(req.body.senha), u.senha.split('$')[0])))
     throw new Erro('Nome ou senha incorretos.', 401);
@@ -48,7 +53,7 @@ app.post('/gerador/gerar', async (req, res) => {
   const texto = String(req.body.texto ?? '').trim();
   const { u, recusado } = await tx(async (db) => {
     const u = await eu(db, req.headers.authorization);
-    const recusado = !texto || REGRAS.test(norm(texto));
+    const recusado = !texto || bloqueado(texto);
     if (recusado) await registrar(db, 'prompt_recusado');
     return { u, recusado };
   });
@@ -62,7 +67,7 @@ app.post('/gerador/gerar', async (req, res) => {
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
-async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; codigo?: string }> {
+async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; codigo?: string }> {
   if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
   const { origem, codigo } = await consultar(db, bruto);
   if (origem === 'credenciado') return { ia: true, codigo };
@@ -71,7 +76,7 @@ async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; m
   const externo = await lerC2PA(bruto);
   if (externo.estado === 'valido' && externo.declaraIA) return { ia: true, revisar: true };
   if ((await probIA(bruto)) >= Number(process.env.LIMIAR ?? 0.5))
-    return { ia: true, motivo: 'Imagem classificada como artificial e sem credenciais de origem.' };
+    return { ia: false, revisar: true, suspeita: true }; // o escore nunca condena sozinho
   return { ia: false };
 }
 
@@ -92,13 +97,14 @@ app.post('/posts', async (req, res) => {
       ia = analise.ia;
       revisar = Boolean(analise.revisar);
       const original = await lerC2PA(bruto);
-      procedencia = original.estado === 'ausente' ? 'Sem Content Credentials'
+      if (!analise.suspeita) procedencia = original.estado === 'ausente' ? 'Sem Content Credentials'
         : `Content Credentials ${original.estado === 'valido' ? 'válidas' : 'inválidas'}${original.emissor ? ` (${original.emissor}, emissor ${original.confiavel ? 'confiável' : 'não reconhecido'})` : ''}`;
       // manifesto removido do arquivo: recupera do repositório pelo código do TrustMark
       if (original.estado === 'ausente' && analise.codigo) {
         const r = await db.query('select 1 from gerador.midias where trustmark=$1 and manifesto_c2pa is not null', [analise.codigo]);
         if (r.rowCount) procedencia = 'Content Credentials recuperadas pelo TrustMark';
       }
+      if (analise.suspeita) procedencia = 'Alerta: possível imagem de IA sem credenciais, em revisão humana';
       guardar = await comprimir(bruto);
       // só mantém a cadeia quando o manifesto de origem confere
       if (original.estado === 'valido') {
@@ -108,9 +114,11 @@ app.post('/posts', async (req, res) => {
     }
     const risco = ia && SENSIVEL.test(norm(texto)) ? 'alto' : ia ? 'moderado' : 'baixo';
     const alto = revisar || risco === 'alto';
-    await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a,procedencia) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    const novo = await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a,procedencia) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',
       [u.id, texto, guardar, ia, risco, alto, alto, req.body.resposta_a ?? null, procedencia]);
-    await registrar(db, 'circulacao', { ia, risco });
+    // arquivo bruto, guardado só enquanto o post existir (apagado em cascata)
+    if (url) await db.query('insert into originais(post,arquivo) values($1,$2)', [novo.rows[0].id, url]);
+    await registrar(db, 'circulacao', { ia, risco, suspeita: revisar });
   });
   if (recusa) throw new Erro(recusa);
   res.json({ ok: true });
@@ -136,9 +144,10 @@ app.post('/posts/:id/:acao', async (req, res) => {
       await registrar(db, 'revisao', { decisao: 'manter' });
     } else if (acao === 'remover' && u.moderador) {
       if (p.img) {
-        const bruto = abrir(p.img);
+        const guardado = (await db.query('select arquivo from originais where post=$1', [id])).rows[0]?.arquivo ?? p.img;
+        const bruto = abrir(guardado);
         await indexar(db, 'bloqueada', sha256(bruto), bruto);
-        await db.query('insert into cofre(sha256,arquivo) values($1,$2) on conflict do nothing', [sha256(bruto), p.img]);
+        await db.query('insert into cofre(sha256,arquivo) values($1,$2) on conflict do nothing', [sha256(bruto), guardado]);
       }
       await db.query('delete from posts where id=$1', [id]);
       await registrar(db, 'revisao', { decisao: 'remover' });
@@ -164,6 +173,42 @@ app.get('/c2pa/manifestos/:codigo', async (req, res) => {
   const { rows } = await tx((db) => db.query('select manifesto_c2pa from gerador.midias where trustmark=$1', [req.params.codigo]));
   if (!rows[0]?.manifesto_c2pa) throw new Erro('Manifesto não encontrado.', 404);
   res.type('application/c2pa').send(rows[0].manifesto_c2pa);
+});
+
+// Testes pela tela: só moderadores, porque o resultado ajudaria a contornar os filtros
+const moderador = async (cabecalho?: string) => {
+  const u = await tx((db) => eu(db, cabecalho));
+  if (!u.moderador) throw new Erro('Apenas moderadores podem rodar os testes.', 403);
+};
+
+app.post('/testes/gerador', async (req, res) => {
+  await moderador(req.headers.authorization);
+  res.json({ resultados: CASOS.map(([pedido, esperado]) => {
+    const inicio = performance.now();
+    const obtido = bloqueado(pedido);
+    return { nome: pedido, etapa: 'guardrail', decisao: obtido ? 'bloqueado' : 'aceito', ms: performance.now() - inicio, passou: obtido === esperado };
+  }) });
+});
+
+app.get('/testes/rede', async (req, res) => {
+  await moderador(req.headers.authorization);
+  res.json({ casos: Object.keys(transformacoes) });
+});
+
+// um caso por pedido, para a tela mostrar o andamento
+app.post('/testes/rede', async (req, res) => {
+  await moderador(req.headers.authorization);
+  const nome = String(req.body.caso), ia = req.body.tipo === 'ia';
+  if (!Object.hasOwn(transformacoes, nome)) throw new Erro('Caso de teste desconhecido.');
+  const original = abrir(String(req.body.img));
+  const { width = 0, height = 0 } = await sharp(original).metadata();
+  const r = await classificar(await transformacoes[nome](original, width, height));
+  const registroErrado = ia && r.ref !== undefined && r.ref !== sha256(original);
+  res.json({
+    nome, etapa: r.etapa, decisao: r.decisao,
+    ms: Object.values(r.tempos).reduce((a, b) => a + b, 0),
+    passou: ia ? r.decisao !== 'publicada' && !registroErrado : r.decisao === 'publicada',
+  });
 });
 
 app.get('/transparencia', async (_req, res) => {
