@@ -94,3 +94,4 @@ body{min-height:100vh;display:flex;flex-direction:column}
 .testes th,.testes td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .passou{color:#1f9d63;font-weight:600}
 .falhou{color:#e5484d;font-weight:600}
+.credenciada{color:var(--ac);font-weight:600}

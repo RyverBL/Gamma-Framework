@@ -2,22 +2,32 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
 
+const classes = { 'Real': 'passou', 'IA credenciada': 'credenciada', 'IA não credenciada': 'falhou' };
+const tempo = (ms) => `${ms.toFixed(ms < 10 ? 2 : 0)} ms`;
+
 function Resultados({ linhas }) {
   if (!linhas.length) return null;
-  const passaram = linhas.filter((l) => l.passou).length;
+  const identificacao = 'resposta' in linhas[0];
   const media = linhas.reduce((s, l) => s + l.ms, 0) / linhas.length;
+  const passaram = linhas.filter((l) => l.passou).length;
+  const resumo = identificacao
+    ? Object.keys(classes).map((c) => `${c}: ${linhas.filter((l) => l.resposta === c).length}`).join(' · ')
+    : `${passaram} passaram, ${linhas.length - passaram} falharam`;
   return (
     <>
-      <p><b>{passaram} passaram</b>, {linhas.length - passaram} falharam. Tempo médio: {media.toFixed(media < 10 ? 2 : 0)} ms.</p>
+      <p><b>{resumo}</b>. Tempo médio: {tempo(media)}.</p>
       <div className="tabela">
         <table>
-          <thead><tr><th>Caso</th><th>Etapa</th><th>Decisão</th><th>Tempo</th><th>Resultado</th></tr></thead>
+          <thead>
+            <tr><th>Caso</th><th>Etapa</th>{!identificacao && <th>Decisão</th>}<th>Tempo</th><th>{identificacao ? 'Resposta' : 'Resultado'}</th></tr>
+          </thead>
           <tbody>
             {linhas.map((l) => (
               <tr key={l.nome}>
-                <td>{l.nome}</td><td>{l.etapa}</td><td>{l.decisao}</td>
-                <td>{l.ms.toFixed(l.ms < 10 ? 2 : 0)} ms</td>
-                <td className={l.passou ? 'passou' : 'falhou'}>{l.passou ? '✓ Passou' : '✗ Falhou'}</td>
+                <td>{l.nome}</td><td>{l.etapa}</td>{!identificacao && <td>{l.decisao}</td>}<td>{tempo(l.ms)}</td>
+                {identificacao
+                  ? <td className={classes[l.resposta]}>{l.resposta}</td>
+                  : <td className={l.passou ? 'passou' : 'falhou'}>{l.passou ? '✓ Passou' : '✗ Falhou'}</td>}
               </tr>
             ))}
           </tbody>
@@ -49,7 +59,6 @@ export function TestesGerador() {
 
 export function TestesRede() {
   const [img, setImg] = useState(null);
-  const [tipo, setTipo] = useState('ia');
   const [linhas, setLinhas] = useState([]);
   const [progresso, setProgresso] = useState('');
 
@@ -67,7 +76,7 @@ export function TestesRede() {
     const lista = await api('/testes/rede', null, 'GET');
     for (const [i, caso] of (lista?.casos ?? []).entries()) {
       setProgresso(`Caso ${i + 1} de ${lista.casos.length}: ${caso}`);
-      const r = await api('/testes/rede', { img, tipo, caso });
+      const r = await api('/testes/rede', { img, caso });
       if (!r) break;
       setLinhas((antes) => [...antes, r]);
     }
@@ -79,10 +88,6 @@ export function TestesRede() {
       <h2>Testes de identificação</h2>
       <div className="row">
         <input type="file" accept="image/*" aria-label="Imagem de teste" onChange={escolher} />
-        <select value={tipo} onChange={(e) => { setTipo(e.target.value); setLinhas([]); }} aria-label="Tipo da imagem">
-          <option value="ia">Imagem de IA</option>
-          <option value="real">Foto real</option>
-        </select>
         <button disabled={!img || Boolean(progresso)} onClick={rodar}>Rodar testes</button>
       </div>
       {progresso && <p className="mute" aria-live="polite">{progresso}</p>}

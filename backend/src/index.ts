@@ -198,17 +198,13 @@ app.get('/testes/rede', async (req, res) => {
 // um caso por pedido, para a tela mostrar o andamento
 app.post('/testes/rede', async (req, res) => {
   await moderador(req.headers.authorization);
-  const nome = String(req.body.caso), ia = req.body.tipo === 'ia';
+  const nome = String(req.body.caso);
   if (!Object.hasOwn(transformacoes, nome)) throw new Erro('Caso de teste desconhecido.');
   const original = abrir(String(req.body.img));
   const { width = 0, height = 0 } = await sharp(original).metadata();
   const r = await classificar(await transformacoes[nome](original, width, height));
-  const registroErrado = ia && r.ref !== undefined && r.ref !== sha256(original);
-  res.json({
-    nome, etapa: r.etapa, decisao: r.decisao,
-    ms: Object.values(r.tempos).reduce((a, b) => a + b, 0),
-    passou: ia ? r.decisao !== 'publicada' && !registroErrado : r.decisao === 'publicada',
-  });
+  const respostas: Record<string, string> = { credenciada: 'IA credenciada', 'revisão': 'IA não credenciada', publicada: 'Real' };
+  res.json({ nome, etapa: r.etapa, resposta: respostas[r.decisao], ms: Object.values(r.tempos).reduce((a, b) => a + b, 0) });
 });
 
 app.get('/transparencia', async (_req, res) => {

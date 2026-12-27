@@ -2,7 +2,7 @@
 import sharp from 'sharp';
 import { buscar } from './cascata';
 import { sha256, tx } from './db';
-import { c2paIntegro, lerMarca } from './identificadores';
+import { c2paIntegro, lerC2PA, lerMarca } from './identificadores';
 import { probIA } from './imagem';
 
 type T = (b: Buffer, w: number, h: number) => Promise<Buffer>;
@@ -50,6 +50,9 @@ export async function classificar(bruto: Buffer) {
     const visual = achado?.etapa ?? 'nenhuma';
     if (marca && achado?.ref === marca) return { etapa: `trustmark+${visual}`, decisao: 'credenciada', ref: marca, tempos };
     if (marca || achado) return { etapa: marca ? 'só trustmark' : `só ${visual}`, decisao: 'revisão', ref: marca ?? achado?.ref, tempos };
+    // mesma regra da publicação: C2PA válido de outro gerador que declare IA
+    const externo = await medir(tempos, 'c2pa externo', () => lerC2PA(bruto));
+    if (externo.estado === 'valido' && externo.declaraIA) return { etapa: 'c2pa externo', decisao: 'revisão', ref: undefined, tempos };
     const prob = await medir(tempos, 'detector', () => probIA(bruto));
     const suspeita = prob >= Number(process.env.LIMIAR ?? 0.5);
     return { etapa: 'detector', decisao: suspeita ? 'revisão' : 'publicada', ref: undefined, tempos };
