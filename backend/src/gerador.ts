@@ -21,7 +21,7 @@ async function pedirImagem(prompt: string): Promise<Buffer> {
 /** Gera a imagem e aplica, nesta ordem, TrustMark, C2PA e PDQ. */
 export async function gerar(prompt: string) {
   const { imagem, codigo } = await marcar(await pedirImagem(prompt));
-  const assinada = await assinarC2PA(imagem);
+  const assinada = await assinarC2PA(imagem, codigo);
   return { imagem: assinada, codigo, hash: await pdq(assinada) };
 }
 

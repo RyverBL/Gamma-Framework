@@ -62,8 +62,8 @@ A autoria fica em tabela separada, sem índice por usuário, e nunca é devolvid
 ### 2. Identificação
 | Item | Situação | Como funciona |
 |---|---|---|
-| Marca d'água (SynthID no rascunho) | Simplificado | TrustMark Q, com código de 61 bits por imagem |
-| C2PA | Simplificado | Manifesto assinado com certificado de teste, sem emissor confiável |
+| Marca d'água (SynthID no rascunho) | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
+| C2PA | Implementado, com certificado de teste | Manifesto de criação com vínculo ao TrustMark, validação de qualquer arquivo e cadeia de edições na publicação. O emissor não está em lista de confiança |
 | Perceptual ID | Implementado | PDQ, o hash do Meta ThreatExchange, complementado por SSCD e ORB |
 | Armazenamento | Simplificado | `gerador.midias` não permite alteração nem exclusão; `gerador.autoria` e `gerador.indice` não têm essa trava |
 
@@ -106,7 +106,7 @@ Node.js 22 ou superior, Git (com Git Bash) e Tailscale.
 ## Configuração
 
 ### 1. Banco (Neon)
-No SQL Editor, rode `database/schema.sql` depois `database/gerador.sql` e `database/cascata.sql`.
+No SQL Editor, rode `database/schema.sql` depois `database/gerador.sql` e `database/cascata.sql` e `database/procedencia.sql`.
 Se já existir uma versão antiga do gerador, rode antes `drop schema gerador cascade; delete from bloqueio;` (apaga o registro de imagens e a lista de bloqueio).
 
 ### 2. `backend/.env`

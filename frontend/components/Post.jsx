@@ -9,6 +9,7 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
       <b>@{p.u}</b> <span className="mute">{new Date(p.criado).toLocaleString('pt-BR')}</span>
       {p.ia && <p className="tag">Gerado por IA</p>}
       {p.retido && <p className="mute">Alcance limitado até revisão humana.</p>}
+      {p.procedencia && <p className="mute">{p.procedencia}</p>}
       <p>{p.texto}</p>
       {p.img && <img className="pic" src={p.img} alt={`Imagem de @${p.u}`} />}
       <div className="row">

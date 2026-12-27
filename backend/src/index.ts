@@ -6,6 +6,7 @@ import { registrar, sha256, tx } from './db';
 import { consultar, gerar, registrarMidia, REGRAS } from './gerador';
 import { buscar, indexar } from './cascata';
 import { abrir, comprimir, probIA } from './imagem';
+import { lerC2PA, reassinarC2PA } from './identificadores';
 
 const SENSIVEL = /\b(eleic\w*|voto|urna|vacina\w*|saude|surto|pix|investi\w*|urgente|golpe)\b/;
 const norm = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\x00-\x7f]/g, '');
@@ -66,6 +67,9 @@ async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; m
   const origem = await consultar(db, bruto);
   if (origem === 'credenciado') return { ia: true };
   if (origem === 'parcial') return { ia: true, revisar: true }; // etapa 5: revisão humana
+  // C2PA válido de outro gerador não é credencial do framework, mas a declaração de IA vai para revisão
+  const externo = await lerC2PA(bruto);
+  if (externo.estado === 'valido' && externo.declaraIA) return { ia: true, revisar: true };
   if ((await probIA(bruto)) >= Number(process.env.LIMIAR ?? 0.5))
     return { ia: true, motivo: 'Imagem classificada como artificial e sem credenciais de origem.' };
   return { ia: false };
@@ -77,7 +81,7 @@ app.post('/posts', async (req, res) => {
   const recusa = await tx(async (db) => {
     const u = await eu(db, req.headers.authorization);
     if (texto.length > 280 || (!texto && !url)) throw new Erro('Escreva até 280 caracteres ou anexe uma imagem.');
-    let ia = false, revisar = false, guardar: string | null = null;
+    let ia = false, revisar = false, guardar: string | null = null, procedencia: string | null = null;
     if (url) {
       const bruto = abrir(url); // verifica antes de comprimir
       const analise = await analisar(db, bruto);
@@ -87,12 +91,20 @@ app.post('/posts', async (req, res) => {
       }
       ia = analise.ia;
       revisar = Boolean(analise.revisar);
+      const original = await lerC2PA(bruto);
+      procedencia = original.estado === 'ausente' ? 'Sem Content Credentials'
+        : `Content Credentials ${original.estado === 'valido' ? 'válidas' : 'inválidas'}${original.emissor ? ' (' + original.emissor + ')' : ''}`;
       guardar = await comprimir(bruto);
+      // só mantém a cadeia quando o manifesto de origem confere
+      if (original.estado === 'valido') {
+        const assinada = await reassinarC2PA(abrir(guardar), bruto, url.slice(5, url.indexOf(';')));
+        guardar = `data:image/jpeg;base64,${assinada.toString('base64')}`;
+      }
     }
     const risco = ia && SENSIVEL.test(norm(texto)) ? 'alto' : ia ? 'moderado' : 'baixo';
     const alto = revisar || risco === 'alto';
-    await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a) values($1,$2,$3,$4,$5,$6,$7,$8)',
-      [u.id, texto, guardar, ia, risco, alto, alto, req.body.resposta_a ?? null]);
+    await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a,procedencia) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [u.id, texto, guardar, ia, risco, alto, alto, req.body.resposta_a ?? null, procedencia]);
     await registrar(db, 'circulacao', { ia, risco });
   });
   if (recusa) throw new Erro(recusa);
