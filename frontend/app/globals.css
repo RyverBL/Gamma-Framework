@@ -43,19 +43,35 @@ a{color:var(--ac)}
 .quando-claro,[data-theme="light"] .quando-escuro{display:none}
 [data-theme="light"] .quando-claro{display:block}
 .topo{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);font-family:'Instrument Sans',system-ui,sans-serif}
-.topo>div{max-width:1140px;margin:auto;height:64px;padding:0 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.topo>div{height:96px;padding:0 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .topo nav{display:flex;align-items:center;gap:12px}
 .topo a{color:var(--ink);text-decoration:none}
 .topo .logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:1.1rem}
 .topo a.principal{background:var(--solid);color:#fff;padding:8px 14px;border-radius:8px;font-weight:500}
-.app aside{top:81px}
-html{scroll-padding-top:72px}
+.app aside{top:113px}
+html{scroll-padding-top:104px}
 .topo a.ativa{color:var(--ac)}
 .idioma{position:relative}
 .idioma>button{height:38px;display:flex;align-items:center;gap:6px}
 .idioma ul{position:absolute;right:0;top:44px;margin:0;padding:6px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:160px}
 .idioma li button{width:100%;display:flex;align-items:center;gap:10px;border-color:transparent}
-@media(max-width:600px){.topo>div{padding:0 12px}.topo nav{gap:8px}.topo .logo span{display:none}.topo a{font-size:.85rem}}
 body{min-height:100vh;display:flex;flex-direction:column}
 .landing,.app,#login{width:100%}
 .rodape{margin-top:auto;border-top:1px solid var(--line);padding:24px;text-align:center;color:var(--mute);font-size:.9rem}
+.topo a,.topo nav>a{white-space:nowrap}
+@media(max-width:600px){
+  .topo>div{height:84px;padding:0 10px;gap:6px}
+  .topo nav{gap:6px}
+  .topo .logo span{display:none}
+  .topo a,.idioma>button{font-size:.8rem}
+  .topo a.principal{height:32px;display:flex;align-items:center;padding:0 10px}
+  .idioma>button{height:32px;padding:0 7px;gap:3px}
+  .idioma>button svg{width:20px;height:14px}
+  .tema{width:32px;height:32px}
+  .tema svg{width:17px;height:17px}
+}
+@media(max-width:370px){.topo .logo{display:none}}
+@media(max-width:600px){
+  .app aside{top:auto}
+  html{scroll-padding-top:92px}
+}
