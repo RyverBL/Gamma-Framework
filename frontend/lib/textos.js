@@ -1,7 +1,7 @@
 // Cada bloco: [responsável, nome, descrição]. a = agente de IA, r = rede social, p = poder público.
 export const textos = {
 pt: {
-  docs: 'Documentação', abrir: 'Abrir simulador', idioma: 'Idioma',
+  docs: 'Documentação', abrir: 'Abrir simulador', projeto: 'Projeto', aparencia: 'Aparência', temaClaro: 'Tema claro', temaEscuro: 'Tema escuro', menu: 'Menu', tema: 'Tema', idioma: 'Idioma',
   titulo: 'Saber de onde veio uma imagem antes que ela circule',
   resumo: 'Gamma é a prova de conceito de um framework contra deepfakes. Um gerador de IA identifica o que cria, e uma rede social confere essas marcas em cada publicação.',
   ver: 'Ver as camadas', publica: 'O que acontece quando alguém publica',
@@ -24,7 +24,7 @@ pt: {
   ],
 },
 en: {
-  docs: 'Documentation', abrir: 'Open simulator', idioma: 'Language',
+  docs: 'Documentation', abrir: 'Open simulator', projeto: 'Project', aparencia: 'Appearance', temaClaro: 'Light theme', temaEscuro: 'Dark theme', menu: 'Menu', tema: 'Theme', idioma: 'Language',
   titulo: 'Know where an image came from before it spreads',
   resumo: 'Gamma is a proof of concept for a framework against deepfakes. An AI generator identifies what it creates, and a social network checks those marks on every post.',
   ver: 'See the layers', publica: 'What happens when someone posts',
@@ -47,7 +47,7 @@ en: {
   ],
 },
 es: {
-  docs: 'Documentación', abrir: 'Abrir simulador', idioma: 'Idioma',
+  docs: 'Documentación', abrir: 'Abrir simulador', projeto: 'Proyecto', aparencia: 'Apariencia', temaClaro: 'Tema claro', temaEscuro: 'Tema oscuro', menu: 'Menú', tema: 'Tema', idioma: 'Idioma',
   titulo: 'Saber de dónde viene una imagen antes de que circule',
   resumo: 'Gamma es la prueba de concepto de un framework contra los deepfakes. Un generador de IA identifica lo que crea y una red social comprueba esas marcas en cada publicación.',
   ver: 'Ver las capas', publica: 'Qué pasa cuando alguien publica',
