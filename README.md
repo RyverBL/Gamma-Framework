@@ -81,7 +81,7 @@ O asterisco indica que variações também contam (`eleic*` inclui "eleição" e
 ### 2. Identificação
 | Item | Situação | Como funciona |
 |---|---|---|
-| Marca d'água (SynthID no rascunho) | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
+| Marca d'água | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
 | C2PA | Implementado, com certificado de teste | Manifesto de criação com vínculo ao TrustMark, validação de qualquer arquivo e cadeia de edições na publicação. Distingue assinatura válida de emissor confiável (lista local), e o manifesto é recuperável pelo código do TrustMark em `/c2pa/manifestos/:codigo`. O certificado não está na lista oficial do C2PA. |
 | Perceptual ID | Implementado | PDQ, o hash do Meta ThreatExchange, complementado por SSCD e ORB |
 | Armazenamento | Simplificado | `gerador.midias` não permite alteração nem exclusão; `gerador.autoria` e `gerador.indice` não têm essa trava |
