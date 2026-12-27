@@ -41,7 +41,7 @@ export default function Header() {
           <h2>{t.projeto}</h2>
           {docs}
           <h2>{t.aparencia}</h2>
-          <ThemeToggle claro={t.temaClaro} escuro={t.temaEscuro} />
+          <ThemeToggle />
         </div>
       )}
     </header>
