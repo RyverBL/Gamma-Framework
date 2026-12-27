@@ -2,6 +2,8 @@
 import { Builder, LocalSigner, Reader, Trustmark } from '@contentauth/c2pa-node';
 import { PDQ } from 'pdq-wasm';
 import { randomInt } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { Context } from '@contentauth/c2pa-utilities';
 import sharp from 'sharp';
 
 const JPEG = 'image/jpeg';
@@ -119,16 +121,16 @@ const FONTE_IA = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorith
 export const ALG_MARCA = 'com.adobe.trustmark.Q';
 const gerador = [{ name: 'simulacao_gamma', version: '1.0' }];
 
-async function assinar(builder: Builder, imagem: Buffer): Promise<Buffer> {
+async function assinar(builder: Builder, imagem: Buffer): Promise<{ imagem: Buffer; manifesto: Buffer }> {
   // C2PA_TSA_URL (opcional) acrescenta carimbo de tempo de uma autoridade externa
   const signer = LocalSigner.newSigner(pem('C2PA_CERT'), pem('C2PA_KEY'), 'es256', process.env.C2PA_TSA_URL || undefined);
   const saida: { buffer: Buffer | null } = { buffer: null };
-  builder.sign(signer, { buffer: imagem, mimeType: JPEG }, saida);
-  return saida.buffer!;
+  const manifesto = builder.sign(signer, { buffer: imagem, mimeType: JPEG }, saida);
+  return { imagem: saida.buffer!, manifesto };
 }
 
 /** Manifesto de criação, com o vínculo (soft binding) ao código do TrustMark. */
-export async function assinarC2PA(imagem: Buffer, codigo: string): Promise<Buffer> {
+export async function assinarC2PA(imagem: Buffer, codigo: string) {
   const builder = await Builder.withJsonAsync({
     claim_generator_info: gerador,
     assertions: [
@@ -149,13 +151,23 @@ export async function reassinarC2PA(publicada: Buffer, original: Buffer, mimeOri
   await builder.addIngredient(JSON.stringify({ title: 'upload', relationship: 'parentOf' }), { buffer: original, mimeType: mimeOriginal });
   builder.addAction(JSON.stringify({ action: 'c2pa.transcoded' }));
   builder.addAction(JSON.stringify({ action: 'c2pa.resized' }));
-  return assinar(builder, publicada);
+  return (await assinar(builder, publicada)).imagem;
 }
 
 export interface Proveniencia {
   estado: 'ausente' | 'valido' | 'invalido';
+  confiavel?: boolean; // assinatura encadeada a uma âncora da lista de confiança
   declaraIA: boolean;
   emissor?: string;
+}
+
+/** Âncoras: a nossa autoridade de teste e, se houver, o arquivo PEM indicado em C2PA_LISTA_CONFIANCA. */
+let contexto: Context | undefined;
+function confianca() {
+  if (contexto) return contexto;
+  const cadeia = pem('C2PA_CERT').toString().match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
+  const extra = process.env.C2PA_LISTA_CONFIANCA ? readFileSync(process.env.C2PA_LISTA_CONFIANCA, 'utf8') : '';
+  return (contexto = new Context({ verify: { verifyTrust: true }, trust: { trustAnchors: [...cadeia.slice(1), extra].join('\n') } } as any));
 }
 
 /** Valida as credenciais de qualquer arquivo, inclusive de outros geradores. */
@@ -163,7 +175,7 @@ export async function lerC2PA(bruto: Buffer): Promise<Proveniencia> {
   const { format } = await sharp(bruto).metadata();
   let json: any;
   try {
-    json = (await Reader.fromAsset({ buffer: bruto, mimeType: `image/${format}` }))?.json();
+    json = (await Reader.fromAsset({ buffer: bruto, mimeType: `image/${format}` }, confianca()))?.json();
   } catch {
     return { estado: 'invalido', declaraIA: false }; // há manifesto, mas não pôde ser lido
   }
@@ -171,6 +183,7 @@ export async function lerC2PA(bruto: Buffer): Promise<Proveniencia> {
   const valido = json.validation_state === 'Valid' || json.validation_state === 'Trusted';
   return {
     estado: valido ? 'valido' : 'invalido',
+    confiavel: json.validation_state === 'Trusted',
     declaraIA: JSON.stringify(json.manifests).includes('AlgorithmicMedia'),
     emissor: json.manifests[json.active_manifest]?.signature_info?.issuer,
   };

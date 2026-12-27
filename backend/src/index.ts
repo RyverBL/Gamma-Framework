@@ -62,11 +62,11 @@ app.post('/gerador/gerar', async (req, res) => {
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
-async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean }> {
+async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; codigo?: string }> {
   if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
-  const origem = await consultar(db, bruto);
-  if (origem === 'credenciado') return { ia: true };
-  if (origem === 'parcial') return { ia: true, revisar: true }; // etapa 5: revisão humana
+  const { origem, codigo } = await consultar(db, bruto);
+  if (origem === 'credenciado') return { ia: true, codigo };
+  if (origem === 'parcial') return { ia: true, revisar: true, codigo }; // etapa 5: revisão humana
   // C2PA válido de outro gerador não é credencial do framework, mas a declaração de IA vai para revisão
   const externo = await lerC2PA(bruto);
   if (externo.estado === 'valido' && externo.declaraIA) return { ia: true, revisar: true };
@@ -93,7 +93,12 @@ app.post('/posts', async (req, res) => {
       revisar = Boolean(analise.revisar);
       const original = await lerC2PA(bruto);
       procedencia = original.estado === 'ausente' ? 'Sem Content Credentials'
-        : `Content Credentials ${original.estado === 'valido' ? 'válidas' : 'inválidas'}${original.emissor ? ' (' + original.emissor + ')' : ''}`;
+        : `Content Credentials ${original.estado === 'valido' ? 'válidas' : 'inválidas'}${original.emissor ? ` (${original.emissor}, emissor ${original.confiavel ? 'confiável' : 'não reconhecido'})` : ''}`;
+      // manifesto removido do arquivo: recupera do repositório pelo código do TrustMark
+      if (original.estado === 'ausente' && analise.codigo) {
+        const r = await db.query('select 1 from gerador.midias where trustmark=$1 and manifesto_c2pa is not null', [analise.codigo]);
+        if (r.rowCount) procedencia = 'Content Credentials recuperadas pelo TrustMark';
+      }
       guardar = await comprimir(bruto);
       // só mantém a cadeia quando o manifesto de origem confere
       if (original.estado === 'valido') {
@@ -152,6 +157,13 @@ app.post('/seguir/:nome', async (req, res) => {
     if (!rowCount) await db.query('insert into seguindo values($1,$2)', par);
   });
   res.json({ ok: true });
+});
+
+// Resolução de soft binding: devolve o manifesto de um código TrustMark, sem dados de autoria
+app.get('/c2pa/manifestos/:codigo', async (req, res) => {
+  const { rows } = await tx((db) => db.query('select manifesto_c2pa from gerador.midias where trustmark=$1', [req.params.codigo]));
+  if (!rows[0]?.manifesto_c2pa) throw new Erro('Manifesto não encontrado.', 404);
+  res.type('application/c2pa').send(rows[0].manifesto_c2pa);
 });
 
 app.get('/transparencia', async (_req, res) => {
