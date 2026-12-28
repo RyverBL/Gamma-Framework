@@ -1,5 +1,5 @@
-:root{--bg:#0c0712;--card:#140d1c;--ink:#f4eefa;--mute:#a99bb8;--line:#2c2138;--ac:#c28bff;--solid:#7b2a9e;--tint:#271636;color-scheme:dark}
-:root[data-theme="light"]{--bg:#fff;--card:#fbf8fd;--ink:#1c0f28;--mute:#635473;--line:#e6dcee;--ac:#7b2a9e;--solid:#7b2a9e;--tint:#f1e6f8;color-scheme:light}
+:root{--bg:#09080f;--card:#140d1c;--ink:#f4eefa;--mute:#a99bb8;--line:#2c2138;--ac:#c28bff;--solid:#7c3aed;--tint:#271636;color-scheme:dark}
+:root[data-theme="light"]{--bg:#fff;--card:#fbf8fd;--ink:#1c0f28;--mute:#635473;--line:#e6dcee;--ac:#7b2a9e;--solid:#7c3aed;--tint:#f1e6f8;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
 .app{max-width:1140px;margin:auto;display:grid;grid-template-columns:210px minmax(0,1fr) 290px;gap:18px;padding:16px}

@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import Blocos from '../components/Blocos';
+import Celular from '../components/Celular';
 import Decisao from '../components/Decisao';
 import { useIdioma } from '../components/Idioma';
 import './landing.css';
@@ -10,13 +11,19 @@ export default function Inicio() {
   return (
     <div className="landing">
       <main>
-        <section className="abre">
-          <h1>{t.titulo}</h1>
-          <p>{t.resumo}</p>
-          <div className="acoes">
-            <Link href="/simulador" className="principal">{t.abrir}</Link>
-            <a href="#camadas">{t.ver}</a>
+        <section className="hero">
+          <div className="texto">
+            <h1>
+              <span className="sobe">{t.frase1}</span>
+              <strong className="sobe">{t.frase2} <em>{t.destaque}</em></strong>
+            </h1>
+            <p className="sobe">{t.resumo}</p>
+            <div className="acoes sobe">
+              <Link href="/simulador" className="principal">{t.abrir}</Link>
+              <Link href="/documentacao" className="contorno">{t.entenda} →</Link>
+            </div>
           </div>
+          <Celular />
         </section>
         <section>
           <h2>{t.publica}</h2>
@@ -32,10 +39,6 @@ export default function Inicio() {
               <Blocos blocos={blocos} atores={t.atores} />
             </details>
           ))}
-        </section>
-        <section>
-          <h2>{t.limites}</h2>
-          <p>{t.limitesTexto}</p>
         </section>
       </main>
     </div>

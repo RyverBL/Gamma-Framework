@@ -1,9 +1,11 @@
 // Cada bloco: [responsável, nome, descrição]. a = agente de IA, r = rede social, p = poder público.
 export const textos = {
 pt: {
-  docs: 'Documentação', abrir: 'Abrir simulador', projeto: 'Projeto', aparencia: 'Aparência', temaClaro: 'Tema claro', temaEscuro: 'Tema escuro', menu: 'Menu', tema: 'Tema', idioma: 'Idioma',
+  docs: 'Documentação', abrir: 'Teste no simulador', projeto: 'Projeto', aparencia: 'Aparência', temaClaro: 'Tema claro', temaEscuro: 'Tema escuro', menu: 'Menu', tema: 'Tema', idioma: 'Idioma',
   titulo: 'Saber de onde veio uma imagem antes que ela circule',
-  resumo: 'Gamma é a prova de conceito de um framework contra deepfakes. Um gerador de IA identifica o que cria, e uma rede social confere essas marcas em cada publicação.',
+  resumo: 'Framework para combater deepfakes e desinformação com rastreabilidade na origem e verificação multicamadas em cada publicação.', frase1: 'Autenticar a origem.', frase2: 'Mediar o que', destaque: 'chega ao feed.',
+  entenda: 'Entenda o projeto', gerado: 'Gerado por IA', autenticado: 'Autenticado · IA', ilustracao: 'Ilustração de uma verificação',
+  veredito: [['C2PA', 'Íntegro'], ['TrustMark', 'Confirmado'], ['PDQ e SSCD', 'Match'], ['Escore de risco', 'Baixo']],
   ver: 'Ver as camadas', publica: 'O que acontece quando alguém publica',
   publicaTexto: 'Escolha um caso. Imagens já bloqueadas pela moderação são recusadas em qualquer um deles.',
   sinais: ['C2PA íntegro e registrado', 'Marca d’água TrustMark', 'Correspondência visual'], sim: 'Encontrado', nao: 'Ausente',
@@ -24,9 +26,11 @@ pt: {
   ],
 },
 en: {
-  docs: 'Documentation', abrir: 'Open simulator', projeto: 'Project', aparencia: 'Appearance', temaClaro: 'Light theme', temaEscuro: 'Dark theme', menu: 'Menu', tema: 'Theme', idioma: 'Language',
+  docs: 'Documentation', abrir: 'Try the simulator', projeto: 'Project', aparencia: 'Appearance', temaClaro: 'Light theme', temaEscuro: 'Dark theme', menu: 'Menu', tema: 'Theme', idioma: 'Language',
   titulo: 'Know where an image came from before it spreads',
-  resumo: 'Gamma is a proof of concept for a framework against deepfakes. An AI generator identifies what it creates, and a social network checks those marks on every post.',
+  resumo: 'A framework against deepfakes and disinformation, with traceability at the source and multi-layer verification on every post.', frase1: 'Authenticate the source.', frase2: 'Moderate what', destaque: 'reaches the feed.',
+  entenda: 'Understand the project', gerado: 'AI generated', autenticado: 'Authenticated · AI', ilustracao: 'Illustration of a verification',
+  veredito: [['C2PA', 'Intact'], ['TrustMark', 'Confirmed'], ['PDQ & SSCD', 'Match'], ['Risk score', 'Low']],
   ver: 'See the layers', publica: 'What happens when someone posts',
   publicaTexto: 'Pick a case. Images already blocked by moderation are rejected in all of them.',
   sinais: ['Intact, registered C2PA', 'TrustMark watermark', 'Visual match'], sim: 'Found', nao: 'Missing',
@@ -47,9 +51,11 @@ en: {
   ],
 },
 es: {
-  docs: 'Documentación', abrir: 'Abrir simulador', projeto: 'Proyecto', aparencia: 'Apariencia', temaClaro: 'Tema claro', temaEscuro: 'Tema oscuro', menu: 'Menú', tema: 'Tema', idioma: 'Idioma',
+  docs: 'Documentación', abrir: 'Pruebe el simulador', projeto: 'Proyecto', aparencia: 'Apariencia', temaClaro: 'Tema claro', temaEscuro: 'Tema oscuro', menu: 'Menú', tema: 'Tema', idioma: 'Idioma',
   titulo: 'Saber de dónde viene una imagen antes de que circule',
-  resumo: 'Gamma es la prueba de concepto de un framework contra los deepfakes. Un generador de IA identifica lo que crea y una red social comprueba esas marcas en cada publicación.',
+  resumo: 'Framework para combatir deepfakes y desinformación con trazabilidad en el origen y verificación multicapa en cada publicación.', frase1: 'Autenticar el origen.', frase2: 'Mediar lo que', destaque: 'llega al feed.',
+  entenda: 'Conozca el proyecto', gerado: 'Generado por IA', autenticado: 'Autenticado · IA', ilustracao: 'Ilustración de una verificación',
+  veredito: [['C2PA', 'Íntegro'], ['TrustMark', 'Confirmado'], ['PDQ y SSCD', 'Coincide'], ['Puntuación de riesgo', 'Baja']],
   ver: 'Ver las capas', publica: 'Qué pasa cuando alguien publica',
   publicaTexto: 'Elija un caso. Las imágenes ya bloqueadas por la moderación se rechazan en todos ellos.',
   sinais: ['C2PA íntegro y registrado', 'Marca de agua TrustMark', 'Coincidencia visual'], sim: 'Encontrado', nao: 'Ausente',
