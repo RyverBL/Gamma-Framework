@@ -72,3 +72,13 @@ h1 strong.sobe { animation-delay: .12s; }
   .palco img { max-height: none; }
 }
 @media (max-width: 600px) { .palco { display: none; } }
+.landing.doc h2.nivel1 { font-size: 2rem; margin: 64px 0 8px; padding-bottom: 10px; border-bottom: 2px solid var(--ac); }
+.landing.doc h3.nivel2 { font-size: 1.45rem; margin: 40px 0 8px; }
+.landing.doc > nav a.sub { padding-left: 14px; font-size: .92rem; }
+.landing.doc li { line-height: 1.65; margin-bottom: 6px; }
+.landing.doc [id] { scroll-margin-top: 8px; }
+.landing .detalhe { margin: 0 0 14px; padding: 18px 20px; border-left: 4px solid var(--ac); }
+.landing .detalhe.r { border-left-color: #4d7cff; }
+.landing .detalhe.p { border-left-color: #1f9d63; }
+.landing .detalhe h4 { margin: 0; font-size: 1.15rem; }
+.landing .detalhe small { color: var(--mute); }
