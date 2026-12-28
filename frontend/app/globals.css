@@ -140,3 +140,33 @@ button.icone:hover,button.icone.ativo{color:var(--ac)}
 .escolha p{color:var(--mute);flex:1}
 .escolha .abrir{color:var(--ac);font-weight:600;margin-top:12px}
 @media(prefers-reduced-motion:reduce){.escolhas a.escolha{transition:none}}
+body:has(.chat) .rodape{display:none}
+.chat{width:100%;max-width:800px;margin:0 auto;height:calc(100dvh - 97px);display:flex;flex-direction:column;padding:0 16px 12px;font-family:'Instrument Sans',system-ui,sans-serif}
+.chat-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;position:relative}
+.chat-topo a{text-decoration:none;color:var(--mute)}
+.chat-topo summary{cursor:pointer;color:var(--mute);text-align:right}
+.chat-topo details[open] .testes{position:absolute;right:0;top:100%;z-index:6;width:min(100%,760px);max-height:60vh;overflow:auto;box-shadow:0 12px 32px #0005}
+.conversa{flex:1;overflow-y:auto;min-height:0}
+.chat.vazio{justify-content:center}
+.chat.vazio .chat-topo{margin-bottom:auto}
+.chat.vazio .conversa{flex:0 0 auto;margin-bottom:24px}
+.chat.vazio .entrada{margin-bottom:auto}
+.boas-vindas{text-align:center}
+.boas-vindas h1{color:var(--ink);font-size:clamp(1.7rem,4.5vw,2.5rem);letter-spacing:-.02em;margin:12px 0 4px}
+.boas-vindas p{color:var(--mute)}
+.troca{margin-bottom:28px}
+.troca .pedido{margin:0 0 14px auto;width:fit-content;max-width:80%;padding:10px 16px;border-radius:18px;background:var(--tint)}
+.resposta{display:flex;align-items:flex-end;gap:8px;color:var(--mute)}
+.resposta>img{max-width:min(440px,calc(100% - 46px));border-radius:16px;border:1px solid var(--line)}
+.resposta .roda{width:20px;height:20px;border-width:3px;align-self:center}
+a.baixar{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;color:var(--mute)}
+a.baixar:hover,a.baixar:focus-visible{color:var(--ac);background:var(--tint)}
+.caixa{display:flex;align-items:flex-end;gap:8px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 30px #7c3aed1f}
+.caixa:focus-within{border-color:var(--ac)}
+.caixa textarea{flex:1;min-height:0;resize:none;border:0;outline:0;background:transparent}
+.caixa button{display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:50%;flex:none}
+.caixa button:disabled{opacity:.45;cursor:default}
+.ideias{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.ideias button{border-radius:20px;font-size:.9rem;color:var(--mute)}
+.entrada small{display:block;text-align:center;color:var(--mute);margin-top:10px;font-size:.75rem}
+@media(max-width:600px){.chat{height:calc(100dvh - 85px)}}

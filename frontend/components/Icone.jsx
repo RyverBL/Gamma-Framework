@@ -1,4 +1,6 @@
 const desenhos = {
+  baixar: 'M12 4v11M7 10.500l5 5 5-5M5 20h14',
+  enviar: 'M12 20V5M6 11l6-6 6 6',
   gerar: 'M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM18 3v4M16 5h4M19 16v4M17 18h4',
   inicio: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   seguindo: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 7M18 15a7 7 0 0 1 4 6',

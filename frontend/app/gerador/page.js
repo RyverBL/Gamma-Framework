@@ -1,46 +1,98 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { entrar } from '../../lib/conta';
+import { useEffect, useRef, useState } from 'react';
+import Icone from '../../components/Icone';
+import { useIdioma } from '../../components/Idioma';
 import { TestesGerador } from '../../components/Testes';
 import { api, getToken } from '../../lib/api';
+import { entrar } from '../../lib/conta';
+
+const textos = {
+  pt: { voltar: 'Voltar', titulo: 'Que cena vai sair da sua imaginação?', sub: 'Descreva em inglês. Cada imagem nasce com marca d’água e credenciais de origem.',
+    campo: 'Descreva a imagem…', enviar: 'Gerar', baixar: 'Baixar imagem', criando: 'Criando sua imagem…', erro: 'Não consegui gerar essa imagem.', aviso: 'As imagens ficam só nesta sessão. Ao fechar ou sair da página, elas somem.', testes: 'Testes',
+    ideias: ['A flooded city street at night', 'A lighthouse on a floating island', 'A fox reading a newspaper'] },
+  en: { voltar: 'Back', titulo: 'What scene is on your mind?', sub: 'Every image is born with a watermark and provenance credentials.',
+    campo: 'Describe the image…', enviar: 'Generate', baixar: 'Download image', criando: 'Creating your image…', erro: 'I could not generate that image.', aviso: 'Images stay only in this session. Close or leave the page and they are gone.', testes: 'Tests',
+    ideias: ['A flooded city street at night', 'A lighthouse on a floating island', 'A fox reading a newspaper'] },
+  es: { voltar: 'Volver', titulo: '¿Qué escena tiene en mente?', sub: 'Describa en inglés. Cada imagen nace con marca de agua y credenciales de origen.',
+    campo: 'Describa la imagen…', enviar: 'Generar', baixar: 'Descargar imagen', criando: 'Creando su imagen…', erro: 'No pude generar esa imagen.', aviso: 'Las imágenes quedan solo en esta sesión. Al cerrar o salir de la página, desaparecen.', testes: 'Pruebas',
+    ideias: ['A flooded city street at night', 'A lighthouse on a floating island', 'A fox reading a newspaper'] },
+};
 
 export default function Gerador() {
-  const [logado, setLogado] = useState(null);
+  const { lingua } = useIdioma();
+  const t = textos[lingua];
+  const [logado, setLogado] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [img, setImg] = useState(null);
-  const [ocupado, setOcupado] = useState(false);
+  const [itens, setItens] = useState([]); // só em memória: some ao fechar a página
+  const fim = useRef(null);
+  const ocupado = itens.some((i) => i.gerando);
 
   useEffect(() => {
     if (getToken()) setLogado(true);
     else entrar('daniel').then(setLogado);
   }, []);
+  useEffect(() => { fim.current?.scrollIntoView({ behavior: 'smooth' }); }, [itens]);
 
-  async function gerar() {
-    setOcupado(true);
-    const r = await api('/gerador/gerar', { texto: prompt });
-    if (r) setImg(r.img);
-    setOcupado(false);
+  async function gerar(texto = prompt) {
+    const pedido = texto.trim();
+    if (!pedido || ocupado) return;
+    const id = Date.now();
+    setPrompt('');
+    setItens((antes) => [...antes, { id, pedido, gerando: true }]);
+    const r = await api('/gerador/gerar', { texto: pedido });
+    setItens((antes) => antes.map((i) => (i.id === id ? { id, pedido, img: r?.img } : i)));
   }
 
-  if (logado === null) return null;
   if (!logado) return <div className="carregando" role="status"><span className="roda" aria-label="Carregando" /></div>;
 
   return (
-    <>
-    <div id="login">
-      <Link href="/simulador">← Voltar</Link>
-      <h2>Gerador de imagens</h2>
-      <textarea placeholder="Descreva a imagem, em inglês" maxLength={280} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-      <button className="go" disabled={ocupado} onClick={gerar}>{ocupado ? 'Gerando...' : 'Gerar'}</button>
-      {img && (
-        <>
-          <img className="pic" src={img} alt="Imagem gerada" />
-          <a href={img} download="gerada.jpg">Baixar imagem</a>
-        </>
-      )}
-    </div>
-    <TestesGerador />
-    </>
+    <main className={`chat ${itens.length ? '' : 'vazio'}`}>
+      <div className="chat-topo">
+        <Link href="/simulador">← {t.voltar}</Link>
+        <details><summary>{t.testes}</summary><TestesGerador /></details>
+      </div>
+
+      <div className="conversa" aria-live="polite">
+        {!itens.length && (
+          <div className="boas-vindas">
+            <img src="/logo-y.png" alt="" width="44" />
+            <h1>{t.titulo}</h1>
+            <p>{t.sub}</p>
+          </div>
+        )}
+        {itens.map((i, n) => (
+          <div className="troca" key={i.id}>
+            <p className="pedido">{i.pedido}</p>
+            {i.gerando && <div className="resposta"><span className="roda" />{t.criando}</div>}
+            {!i.gerando && !i.img && <div className="resposta">{t.erro}</div>}
+            {i.img && (
+              <div className="resposta">
+                <img src={i.img} alt={i.pedido} />
+                <a className="baixar" href={i.img} download={`gamma-${n + 1}.jpg`} aria-label={t.baixar} title={t.baixar}>
+                  <Icone nome="baixar" />
+                </a>
+              </div>
+            )}
+          </div>
+        ))}
+        <div ref={fim} />
+      </div>
+
+      <div className="entrada">
+        <div className="caixa">
+          <textarea rows={2} maxLength={280} placeholder={t.campo} aria-label={t.campo} value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); gerar(); } }} />
+          <button className="go" aria-label={t.enviar} title={t.enviar} disabled={ocupado || !prompt.trim()} onClick={() => gerar()}>
+            <Icone nome="enviar" />
+          </button>
+        </div>
+        {!itens.length && (
+          <div className="ideias">{t.ideias.map((i) => <button key={i} onClick={() => gerar(i)}>{i}</button>)}</div>
+        )}
+        <small>{t.aviso}</small>
+      </div>
+    </main>
   );
 }
