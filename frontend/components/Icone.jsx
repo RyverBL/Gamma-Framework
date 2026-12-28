@@ -1,0 +1,16 @@
+const desenhos = {
+  responder: 'M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z',
+  repostar: 'M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1',
+  curtir: 'M12 20S4 15 4 9.5A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.500C20 15 12 20 12 20z',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.500v.1',
+  mais: 'M5 12h.1M12 12h.1M19 12h.1',
+};
+
+export default function Icone({ nome, cheio }) {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill={cheio ? 'currentColor' : 'none'} stroke="currentColor"
+      strokeWidth={nome === 'mais' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={desenhos[nome]} />
+    </svg>
+  );
+}

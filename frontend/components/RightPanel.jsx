@@ -5,9 +5,10 @@ function emAlta(posts) {
   return Object.entries(total).sort((a, b) => b[1] - a[1]).slice(0, 5);
 }
 
-export default function RightPanel({ posts, pessoas, busca, onSearch, onFollow }) {
+export default function RightPanel({ topo, posts, pessoas, busca, onSearch, onFollow }) {
   return (
     <aside className="right">
+      {topo}
       <input id="q" placeholder="Buscar texto ou #tag" value={busca} onChange={(e) => onSearch(e.target.value)} />
       <div className="box">
         <h2>Hashtags em alta</h2>

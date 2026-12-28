@@ -1,15 +1,16 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import Aviso from '../../components/Aviso';
 import Composer from '../../components/Composer';
-import Login from '../../components/Login';
+import Contas from '../../components/Contas';
 import Post from '../../components/Post';
-import { TestesRede } from '../../components/Testes';
 import RightPanel from '../../components/RightPanel';
-import { api, getToken, setToken } from '../../lib/api';
+import { TestesRede } from '../../components/Testes';
+import { api, getToken } from '../../lib/api';
+import { entrar } from '../../lib/conta';
 
-export default function Home() {
-  const [logado, setLogado] = useState(null);
+export default function Rede() {
   const [dados, setDados] = useState(null);
   const [aba, setAba] = useState('all');
   const [busca, setBusca] = useState('');
@@ -20,55 +21,53 @@ export default function Home() {
     if (r) setDados(r);
   }, []);
 
-  useEffect(() => setLogado(Boolean(getToken())), []);
-  useEffect(() => { if (logado) carregar(); }, [logado, carregar]);
+  // começa como @daniel quando ainda não há conta escolhida
+  const iniciar = useCallback(async () => {
+    if (getToken() || (await entrar('daniel'))) await carregar();
+  }, [carregar]);
+  useEffect(() => { iniciar(); }, [iniciar]);
 
-  if (logado === null) return null;
-  if (!logado) return <Login onLogin={() => setLogado(true)} />;
-  if (!dados) return <div id="login"><button onClick={carregar}>Carregar feed</button></div>;
+  if (!dados) return <><Aviso /><div id="login"><button onClick={iniciar}>Carregar feed</button></div></>;
 
   const { eu, posts, usuarios } = dados;
   const sigo = [eu.nome, ...usuarios.filter((u) => u.sigo).map((u) => u.nome)];
+  const moderando = aba === 'mod' && eu.moderador;
   const visiveis = posts
     .filter((p) => {
-      if (aba === 'mod') return p.denunciado;
+      if (moderando) return p.denunciado;
       if (aba === 'following') return sigo.includes(p.u) || p.reps.some((n) => sigo.includes(n));
       return true;
     })
     .filter((p) => `${p.u} ${p.texto}`.toLowerCase().includes(busca.toLowerCase()));
 
   const agir = async (rota) => { if (await api(rota)) await carregar(); };
-  const sair = () => { setToken(null); setDados(null); setLogado(false); };
-  const transparencia = async () => {
-    const r = await api('/transparencia', null, 'GET');
-    if (r) alert(JSON.stringify(r, null, 2));
-  };
+  const trocouConta = () => { setAba('all'); setResposta(null); carregar(); };
   const menu = (id, rotulo) => (
     <button className={aba === id ? 'on' : ''} onClick={() => { setAba(id); carregar(); }}>{rotulo}</button>
   );
 
   return (
     <div className="app">
+      <Aviso />
       <aside>
         <h1>Y</h1>
         {menu('all', 'Início')}
         {menu('following', 'Seguindo')}
         {eu.moderador && menu('mod', 'Moderação')}
-        <button onClick={transparencia}>Transparência</button>
-        <Link href="/simulador">Trocar aplicação</Link>
-        <button onClick={sair}>Sair</button>
+        <Link className="botao" href="/simulador">Trocar aplicação</Link>
       </aside>
       <main>
-        <Composer resposta={resposta} onCancel={() => setResposta(null)} onPosted={() => { setResposta(null); carregar(); }} />
+        <Composer key={eu.nome} resposta={resposta} onCancel={() => setResposta(null)} onPosted={() => { setResposta(null); carregar(); }} />
         {eu.moderador && <TestesRede />}
         {visiveis.map((p) => (
-          <Post key={p.id} post={p} eu={eu.nome} moderando={aba === 'mod'} onReply={setResposta}
+          <Post key={p.id} post={p} eu={eu.nome} moderando={moderando} onReply={setResposta}
             onAction={(id, acao) => agir(`/posts/${id}/${acao}`)} />
         ))}
         {!visiveis.length && <p className="mute">Nada por aqui ainda.</p>}
       </main>
-      <RightPanel posts={posts} pessoas={usuarios.filter((u) => u.nome !== eu.nome).slice(0, 8)}
-        busca={busca} onSearch={setBusca} onFollow={(nome) => agir(`/seguir/${nome}`)} />
+      <RightPanel topo={<Contas atual={eu.nome} onTroca={trocouConta} />} posts={posts}
+        pessoas={usuarios.filter((u) => u.nome !== eu.nome).slice(0, 8)}
+        busca={busca} onSearch={setBusca} onFollow={(nome) => agir(`/seguir/${encodeURIComponent(nome)}`)} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import cors from 'cors';
 import express, { NextFunction, Request, Response } from 'express';
 import { PoolClient } from 'pg';
-import { criarToken, Erro, eu, hashSenha, igual } from './auth';
+import { criarToken, Erro, eu } from './auth';
 import { registrar, sha256, tx } from './db';
 import { consultar, gerar, registrarMidia, } from './gerador';
 import { bloqueado, CASOS } from './guardrails';
@@ -20,21 +20,26 @@ app.set('trust proxy', 'loopback'); // o Funnel repassa o IP do visitante
 app.use(cors({ origin: process.env.FRONT_URL }));
 app.use(express.json({ limit: '12mb' }));
 
-app.post('/cadastro', limitar(5), async (req, res) => {
-  const nome = String(req.body.nome ?? ''), senha = String(req.body.senha ?? '');
-  if (!/^[a-z0-9_]{2,15}$/.test(nome) || senha.length < 8)
-    throw new Erro('Nome: 2 a 15 letras minúsculas, números ou _. Senha: mínimo 8.');
-  const id = await tx(async (db) => (await db.query(
-    'insert into usuarios(nome,senha) values($1,$2) on conflict do nothing returning id', [nome, hashSenha(senha)])).rows[0]?.id);
-  if (!id) throw new Erro('Esse nome já existe.');
-  res.json(criarToken(id));
+// Simulação sem senha: basta o @. Qualquer visitante pode usar qualquer conta, inclusive a de admin.
+const CONTAS = ['daniel', 'marina', 'léo', 'admin'];
+const criar = "insert into usuarios(nome,senha,moderador) values($1,'',$2) on conflict do nothing";
+
+app.get('/contas', async (_req, res) => {
+  res.json(await tx(async (db) => {
+    for (const nome of CONTAS) await db.query(criar, [nome, nome === 'admin']);
+    await db.query("update usuarios set moderador=true where nome='admin'");
+    return { contas: (await db.query('select nome from usuarios order by id limit 100')).rows.map((r) => r.nome) };
+  }));
 });
 
-app.post('/login', limitar(10), async (req, res) => {
-  const u = await tx(async (db) => (await db.query('select id,senha from usuarios where nome=$1', [String(req.body.nome)])).rows[0]);
-  if (!u || !igual(u.senha, hashSenha(String(req.body.senha), u.senha.split('$')[0])))
-    throw new Erro('Nome ou senha incorretos.', 401);
-  res.json(criarToken(u.id));
+app.post('/entrar', limitar(120), async (req, res) => {
+  const nome = String(req.body.nome ?? '').replace(/^@/, '').toLowerCase();
+  if (!/^[\p{L}\p{N}_]{2,15}$/u.test(nome)) throw new Erro('Use de 2 a 15 letras, números ou _.');
+  const id = await tx(async (db) => {
+    await db.query(criar, [nome, nome === 'admin']);
+    return (await db.query('select id from usuarios where nome=$1', [nome])).rows[0].id;
+  });
+  res.json(criarToken(id));
 });
 
 app.get('/feed', async (req, res) => {
@@ -67,14 +72,14 @@ app.post('/gerador/gerar', async (req, res) => {
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
-async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; codigo?: string }> {
-  if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
+async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; externo?: boolean; codigo?: string }> {
+  if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Score de risco 5: esta imagem foi bloqueada após revisão.' };
   const { origem, codigo } = await consultar(db, bruto);
   if (origem === 'credenciado') return { ia: true, codigo };
   if (origem === 'parcial') return { ia: true, revisar: true, codigo }; // etapa 5: revisão humana
   // C2PA válido de outro gerador não é credencial do framework, mas a declaração de IA vai para revisão
   const externo = await lerC2PA(bruto);
-  if (externo.estado === 'valido' && externo.declaraIA) return { ia: true, revisar: true };
+  if (externo.estado === 'valido' && externo.declaraIA) return { ia: true, revisar: true, externo: true };
   if ((await probIA(bruto)) >= Number(process.env.LIMIAR ?? 0.5))
     return { ia: false, revisar: true, suspeita: true }; // o escore nunca condena sozinho
   return { ia: false };
@@ -86,7 +91,7 @@ app.post('/posts', async (req, res) => {
   const recusa = await tx(async (db) => {
     const u = await eu(db, req.headers.authorization);
     if (texto.length > 280 || (!texto && !url)) throw new Erro('Escreva até 280 caracteres ou anexe uma imagem.');
-    let ia = false, revisar = false, guardar: string | null = null, procedencia: string | null = null;
+    let ia = false, revisar = false, suspeita = false, externo = false, guardar: string | null = null, procedencia: string | null = null;
     if (url) {
       const bruto = abrir(url); // verifica antes de comprimir
       const analise = await analisar(db, bruto);
@@ -96,6 +101,8 @@ app.post('/posts', async (req, res) => {
       }
       ia = analise.ia;
       revisar = Boolean(analise.revisar);
+      suspeita = Boolean(analise.suspeita);
+      externo = Boolean(analise.externo);
       const original = await lerC2PA(bruto);
       if (!analise.suspeita) procedencia = original.estado === 'ausente' ? 'Sem Content Credentials'
         : `Content Credentials ${original.estado === 'valido' ? 'válidas' : 'inválidas'}${original.emissor ? ` (${original.emissor}, emissor ${original.confiavel ? 'confiável' : 'não reconhecido'})` : ''}`;
@@ -112,8 +119,12 @@ app.post('/posts', async (req, res) => {
         guardar = `data:image/jpeg;base64,${assinada.toString('base64')}`;
       }
     }
-    const risco = ia && SENSIVEL.test(norm(texto)) ? 'alto' : ia ? 'moderado' : 'baixo';
-    const alto = revisar || risco === 'alto';
+    // score: 1 e 2 liberados, 3 e 4 com alcance limitado (5 é o bloqueio, que não chega a virar post)
+    const tema = SENSIVEL.test(norm(texto));
+    const score = revisar ? (tema ? 4 : 3) : ia ? (tema ? 4 : 2) : 1;
+    const risco = String(score);
+    const alto = score >= 3;
+    if (url) procedencia = `${suspeita || externo ? 'Credenciais não aceitas' : revisar ? 'Credenciais incompletas' : ia ? 'Credenciais aceitas' : 'Sem credenciais de IA'}. ${procedencia ?? ''}`;
     const novo = await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a,procedencia) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',
       [u.id, texto, guardar, ia, risco, alto, alto, req.body.resposta_a ?? null, procedencia]);
     // arquivo bruto, guardado só enquanto o post existir (apagado em cascata)
@@ -140,7 +151,7 @@ app.post('/posts/:id/:acao', async (req, res) => {
     } else if (acao === 'apagar' && p.autor === u.id && !p.denunciado) {
       await db.query('delete from posts where id=$1', [id]);
     } else if (acao === 'manter' && u.moderador) {
-      await db.query('update posts set denunciado=false, retido=false where id=$1', [id]);
+      await db.query("update posts set denunciado=false, retido=false, risco=case when ia then '2' else '1' end where id=$1", [id]);
       await registrar(db, 'revisao', { decisao: 'manter' });
     } else if (acao === 'remover' && u.moderador) {
       if (p.img) {

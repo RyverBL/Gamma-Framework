@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import Login from '../../components/Login';
+import { entrar } from '../../lib/conta';
 import { TestesGerador } from '../../components/Testes';
 import { api, getToken } from '../../lib/api';
 
@@ -11,7 +11,10 @@ export default function Gerador() {
   const [img, setImg] = useState(null);
   const [ocupado, setOcupado] = useState(false);
 
-  useEffect(() => setLogado(Boolean(getToken())), []);
+  useEffect(() => {
+    if (getToken()) setLogado(true);
+    else entrar('daniel').then(setLogado);
+  }, []);
 
   async function gerar() {
     setOcupado(true);
@@ -21,7 +24,7 @@ export default function Gerador() {
   }
 
   if (logado === null) return null;
-  if (!logado) return <Login onLogin={() => setLogado(true)} />;
+  if (!logado) return <div id="login"><p>Conectando à API...</p></div>;
 
   return (
     <>
