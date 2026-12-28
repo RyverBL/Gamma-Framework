@@ -127,3 +127,16 @@ button.icone:hover,button.icone.ativo{color:var(--ac)}
 .acoes-mod{display:flex;justify-content:center;gap:12px;margin-top:12px}
 .acoes-mod button{min-width:120px}
 .acoes-mod .remover{color:#e5484d;border-color:#e5484d}
+.escolhas{width:100%;max-width:860px;margin:auto;padding:56px 24px;text-align:center;font-family:'Instrument Sans',system-ui,sans-serif;background:radial-gradient(closest-side,#7c3aed2b,transparent)}
+.escolhas h1{color:var(--ink);font-size:clamp(2rem,5vw,3rem);letter-spacing:-.03em;margin-bottom:8px}
+.escolhas>p{color:var(--mute);font-size:1.1rem;max-width:48ch;margin:0 auto 40px}
+.escolhas>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;text-align:left}
+.escolhas a.escolha{display:flex;flex-direction:column;align-items:flex-start;padding:28px;color:var(--ink);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:18px;transition:transform .2s,border-color .2s,box-shadow .2s}
+.escolhas a.escolha:hover,.escolhas a.escolha:focus-visible{transform:translateY(-6px);border-color:var(--ac);box-shadow:0 18px 40px #7c3aed40}
+.escolha .figura{display:grid;place-items:center;width:64px;height:64px;border-radius:16px;background:var(--tint);color:var(--ac)}
+.escolha .figura svg{width:32px;height:32px}
+.escolha .figura img{width:34px}
+.escolha h2{font-size:1.4rem;margin:20px 0 0}
+.escolha p{color:var(--mute);flex:1}
+.escolha .abrir{color:var(--ac);font-weight:600;margin-top:12px}
+@media(prefers-reduced-motion:reduce){.escolhas a.escolha{transition:none}}
