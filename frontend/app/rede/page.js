@@ -10,6 +10,7 @@ import RightPanel from '../../components/RightPanel';
 import { TestesRede } from '../../components/Testes';
 import { api, getToken } from '../../lib/api';
 import { entrar } from '../../lib/conta';
+import useExemplos from '../../lib/useExemplos';
 
 export default function Rede() {
   const [dados, setDados] = useState(null);
@@ -17,6 +18,8 @@ export default function Rede() {
   const [busca, setBusca] = useState('');
   const [resposta, setResposta] = useState(null);
   const [falhou, setFalhou] = useState(false);
+
+  const exemplos = useExemplos(dados?.eu.nome);
 
   const carregar = useCallback(async () => {
     const r = await api('/feed', null, 'GET');
@@ -38,7 +41,9 @@ export default function Rede() {
     </div>
   );
 
-  const { eu, posts, usuarios } = dados;
+  const { eu, usuarios } = dados;
+  // posts do banco junto com os de exemplo, do mais novo ao mais antigo
+  const posts = [...dados.posts, ...exemplos.posts].sort((a, b) => new Date(b.criado) - new Date(a.criado));
   const sigo = [eu.nome, ...usuarios.filter((u) => u.sigo).map((u) => u.nome)];
   const moderando = aba === 'mod' && eu.moderador;
   const visiveis = posts
@@ -66,11 +71,11 @@ export default function Rede() {
         <Link className="botao" href="/simulador"><Icone nome="trocar" />Trocar aplicação</Link>
       </aside>
       <main>
-        <Composer key={eu.nome} resposta={resposta} onCancel={() => setResposta(null)} onPosted={() => { setResposta(null); carregar(); }} />
+        <Composer key={eu.nome} resposta={resposta} onCancel={() => setResposta(null)} onLocal={exemplos.responder} onPosted={() => { setResposta(null); carregar(); }} />
         {eu.moderador && <TestesRede />}
         {visiveis.map((p) => (
           <Post key={p.id} post={p} eu={eu.nome} moderando={moderando} onReply={setResposta}
-            onAction={(id, acao) => agir(`/posts/${id}/${acao}`)} />
+            onAction={(id, acao) => (id < 0 ? exemplos.agir(id, acao, eu.nome) : agir(`/posts/${id}/${acao}`))} />
         ))}
         {!visiveis.length && <p className="mute">Nada por aqui ainda.</p>}
       </main>
