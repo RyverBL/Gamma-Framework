@@ -21,11 +21,13 @@ app.use(cors({ origin: process.env.FRONT_URL }));
 app.use(express.json({ limit: '12mb' }));
 
 // Simulação sem senha: basta o @. Qualquer visitante pode usar qualquer conta, inclusive a de admin.
-const CONTAS = ['daniel', 'marina', 'léo', 'admin'];
+const CONTAS = ['daniel', 'marina', 'leo', 'admin'];
 const criar = "insert into usuarios(nome,senha,moderador) values($1,'',$2) on conflict do nothing";
 
 app.get('/contas', async (_req, res) => {
   res.json(await tx(async (db) => {
+    // a conta chegou a ser criada com acento
+    await db.query("update usuarios set nome='leo' where nome='léo' and not exists(select 1 from usuarios where nome='leo')");
     for (const nome of CONTAS) await db.query(criar, [nome, nome === 'admin']);
     await db.query("update usuarios set moderador=true where nome='admin'");
     return { contas: (await db.query('select nome from usuarios order by id limit 100')).rows.map((r) => r.nome) };
@@ -72,10 +74,10 @@ app.post('/gerador/gerar', async (req, res) => {
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
-async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; externo?: boolean; codigo?: string }> {
-  if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Score de risco 5: esta imagem foi bloqueada após revisão.' };
-  const { origem, codigo } = await consultar(db, bruto);
-  if (origem === 'credenciado') return { ia: true, codigo };
+async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; externo?: boolean; codigo?: string; c2pa?: boolean }> {
+  if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
+  const { origem, codigo, c2pa } = await consultar(db, bruto);
+  if (origem === 'credenciado') return { ia: true, codigo, c2pa };
   if (origem === 'parcial') return { ia: true, revisar: true, codigo }; // etapa 5: revisão humana
   // C2PA válido de outro gerador não é credencial do framework, mas a declaração de IA vai para revisão
   const externo = await lerC2PA(bruto);
@@ -91,7 +93,7 @@ app.post('/posts', async (req, res) => {
   const recusa = await tx(async (db) => {
     const u = await eu(db, req.headers.authorization);
     if (texto.length > 280 || (!texto && !url)) throw new Erro('Escreva até 280 caracteres ou anexe uma imagem.');
-    let ia = false, revisar = false, suspeita = false, externo = false, guardar: string | null = null, procedencia: string | null = null;
+    let ia = false, revisar = false, suspeita = false, externo = false, c2pa = false, guardar: string | null = null, procedencia: string | null = null;
     if (url) {
       const bruto = abrir(url); // verifica antes de comprimir
       const analise = await analisar(db, bruto);
@@ -103,6 +105,7 @@ app.post('/posts', async (req, res) => {
       revisar = Boolean(analise.revisar);
       suspeita = Boolean(analise.suspeita);
       externo = Boolean(analise.externo);
+      c2pa = Boolean(analise.c2pa);
       const original = await lerC2PA(bruto);
       if (!analise.suspeita) procedencia = original.estado === 'ausente' ? 'Sem Content Credentials'
         : `Content Credentials ${original.estado === 'valido' ? 'válidas' : 'inválidas'}${original.emissor ? ` (${original.emissor}, emissor ${original.confiavel ? 'confiável' : 'não reconhecido'})` : ''}`;
@@ -119,12 +122,14 @@ app.post('/posts', async (req, res) => {
         guardar = `data:image/jpeg;base64,${assinada.toString('base64')}`;
       }
     }
-    // score: 1 e 2 liberados, 3 e 4 com alcance limitado (5 é o bloqueio, que não chega a virar post)
+    // 0: imagem sem sinais de IA (ou só texto); 1: credenciais completas; 2: sem C2PA válido, aceita por TrustMark e hash;
+    // 3: completas, mas tema sensível; 4: sem C2PA e com tema sensível; 5: só um identificador ou suspeita do detector.
+    // Imagens bloqueadas não são publicadas, então não recebem score.
     const tema = SENSIVEL.test(norm(texto));
-    const score = revisar ? (tema ? 4 : 3) : ia ? (tema ? 4 : 2) : 1;
+    const score = revisar ? 5 : !ia ? 0 : c2pa ? (tema ? 3 : 1) : (tema ? 4 : 2);
     const risco = String(score);
     const alto = score >= 3;
-    if (url) procedencia = `${suspeita || externo ? 'Credenciais não aceitas' : revisar ? 'Credenciais incompletas' : ia ? 'Credenciais aceitas' : 'Sem credenciais de IA'}. ${procedencia ?? ''}`;
+    if (url) procedencia = `${suspeita || externo ? 'Credenciais não aceitas' : revisar ? 'Credenciais incompletas' : ia ? (c2pa ? 'Credenciais completas' : 'C2PA não válido, aceita por TrustMark e identificador visual') : 'Sem credenciais de IA'}. ${procedencia ?? ''}`;
     const novo = await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a,procedencia) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',
       [u.id, texto, guardar, ia, risco, alto, alto, req.body.resposta_a ?? null, procedencia]);
     // arquivo bruto, guardado só enquanto o post existir (apagado em cascata)
@@ -151,7 +156,7 @@ app.post('/posts/:id/:acao', async (req, res) => {
     } else if (acao === 'apagar' && p.autor === u.id && !p.denunciado) {
       await db.query('delete from posts where id=$1', [id]);
     } else if (acao === 'manter' && u.moderador) {
-      await db.query("update posts set denunciado=false, retido=false, risco=case when ia then '2' else '1' end where id=$1", [id]);
+      await db.query("update posts set denunciado=false, retido=false, risco=case when ia then '2' else '0' end where id=$1", [id]);
       await registrar(db, 'revisao', { decisao: 'manter' });
     } else if (acao === 'remover' && u.moderador) {
       if (p.img) {

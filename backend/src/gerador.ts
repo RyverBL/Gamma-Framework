@@ -34,11 +34,11 @@ export async function registrarMidia(db: PoolClient, m: Awaited<ReturnType<typeo
 }
 
 /** Única porta que a rede social usa: somente leitura, sem autoria. */
-export async function consultar(db: PoolClient, bruto: Buffer): Promise<{ origem: 'credenciado' | 'parcial' | 'nenhum'; codigo?: string }> {
+export async function consultar(db: PoolClient, bruto: Buffer): Promise<{ origem: 'credenciado' | 'parcial' | 'nenhum'; codigo?: string; c2pa?: boolean }> {
   const id = sha256(bruto);
   // etapa 1: C2PA e TrustMark, consulta direta
   const registrado = await db.query('select 1 from gerador.midias where id=$1', [id]);
-  if (registrado.rowCount && (await c2paIntegro(bruto))) return { origem: 'credenciado' };
+  if (registrado.rowCount && (await c2paIntegro(bruto))) return { origem: 'credenciado', c2pa: true };
   let donoDaMarca: string | undefined;
   const codigo = (await lerMarca(bruto, async (codigo) => {
     donoDaMarca = (await db.query('select id from gerador.midias where trustmark=$1', [codigo])).rows[0]?.id;

@@ -103,7 +103,9 @@ body{min-height:100vh;display:flex;flex-direction:column}
 .topo-post{display:flex;justify-content:space-between;align-items:center;gap:8px}
 button.icone{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:6px;color:var(--mute)}
 button.icone:hover,button.icone.ativo{color:var(--ac)}
-.acoes-post{display:flex;gap:40px;margin-top:8px}
+.acoes-post{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
+.acoes-post .icone{justify-self:center;position:relative}
+.acoes-post .icone span{position:absolute;left:100%}
 .mais{position:relative}
 .menu-post{position:absolute;right:0;top:100%;z-index:5;min-width:190px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0004}
 .menu-post button{display:block;width:100%;text-align:left;border:0;background:none}
@@ -116,3 +118,8 @@ button.icone:hover,button.icone.ativo{color:var(--ac)}
 .aviso{max-width:520px;max-height:90vh;overflow-y:auto;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .aviso h2{font-size:1.25rem}
 .aviso li{margin-bottom:8px}
+.rotulo .dica,.rotulo .dica>svg{color:var(--ac)}
+.carregando{display:grid;place-items:center;min-height:50vh;width:100%}
+.roda{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--ac);animation:girar .8s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
+.logo-y{display:block;width:44px;height:auto}

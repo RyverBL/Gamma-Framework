@@ -24,7 +24,7 @@ export default function Gerador() {
   }
 
   if (logado === null) return null;
-  if (!logado) return <div id="login"><p>Conectando à API...</p></div>;
+  if (!logado) return <div className="carregando" role="status"><span className="roda" aria-label="Carregando" /></div>;
 
   return (
     <>

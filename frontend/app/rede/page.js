@@ -15,19 +15,27 @@ export default function Rede() {
   const [aba, setAba] = useState('all');
   const [busca, setBusca] = useState('');
   const [resposta, setResposta] = useState(null);
+  const [falhou, setFalhou] = useState(false);
 
   const carregar = useCallback(async () => {
     const r = await api('/feed', null, 'GET');
     if (r) setDados(r);
+    setFalhou(!r);
   }, []);
 
   // começa como @daniel quando ainda não há conta escolhida
   const iniciar = useCallback(async () => {
+    setFalhou(false);
     if (getToken() || (await entrar('daniel'))) await carregar();
+    else setFalhou(true);
   }, [carregar]);
   useEffect(() => { iniciar(); }, [iniciar]);
 
-  if (!dados) return <><Aviso /><div id="login"><button onClick={iniciar}>Carregar feed</button></div></>;
+  if (!dados) return (
+    <div className="carregando" role="status">
+      {falhou ? <button onClick={iniciar}>Tentar novamente</button> : <span className="roda" aria-label="Carregando" />}
+    </div>
+  );
 
   const { eu, posts, usuarios } = dados;
   const sigo = [eu.nome, ...usuarios.filter((u) => u.sigo).map((u) => u.nome)];
@@ -50,7 +58,7 @@ export default function Rede() {
     <div className="app">
       <Aviso />
       <aside>
-        <h1>Y</h1>
+        <h1><img className="logo-y" src="/logo-y.png" alt="Y" /></h1>
         {menu('all', 'Início')}
         {menu('following', 'Seguindo')}
         {eu.moderador && menu('mod', 'Moderação')}

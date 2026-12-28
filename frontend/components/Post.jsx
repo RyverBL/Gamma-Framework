@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import Icone from './Icone';
 
-const efeitos = { 1: 'liberado', 2: 'liberado', 3: 'retido, com alcance limitado', 4: 'retido, com alcance limitado' };
+const efeitos = { 1: 'liberado', 2: 'liberado', 3: 'retido, com alcance limitado', 4: 'retido, com alcance limitado', 5: 'retido para revisão humana' };
 
 export default function Post({ post: p, eu, moderando, onAction, onReply }) {
   const [menu, setMenu] = useState(false);
   const meu = p.u === eu;
   // posts antigos não têm score numérico
-  const score = Number(p.risco) || (p.retido ? (p.ia ? 4 : 3) : p.ia ? 2 : 1);
+  const score = /^[0-5]$/.test(p.risco) ? Number(p.risco) : p.retido ? 5 : p.ia ? 1 : 0;
 
   const item = (acao, rotulo) => (
     <button onClick={() => { setMenu(false); onAction(p.id, acao); }}>{rotulo}</button>
@@ -35,16 +35,17 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
         </div>
       </div>
 
-      {(p.ia || p.retido || p.img) && (
+      {/* imagens reais não recebem etiqueta */}
+      {(p.ia || p.retido) && (
         <div className="rotulo">
-          <span className="tag">{p.ia ? 'Gerado por IA' : p.retido ? 'Em revisão' : 'Imagem'}</span>
           <span className="dica" tabIndex={0} aria-label="Credenciais e score de risco">
             <Icone nome="info" />
             <span role="tooltip">
-              <b>Score de risco {score} de 5</b>: {efeitos[score] ?? 'bloqueado'}.
+              <b>Score de risco {score} de 5</b>: {efeitos[score] ?? 'liberado'}.
               <br />{p.procedencia ?? (p.ia ? 'Identificado como IA.' : 'Sem detalhes de credenciais.')}
             </span>
           </span>
+          <span className="tag">{p.ia ? 'Gerado por IA' : 'Em revisão'}</span>
         </div>
       )}
       <p>{p.texto}</p>
