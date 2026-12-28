@@ -223,6 +223,34 @@ app.post('/testes/rede', async (req, res) => {
   res.json({ nome, etapa: r.etapa, resposta: respostas[r.decisao], ms: Object.values(r.tempos).reduce((a, b) => a + b, 0) });
 });
 
+// Tradução automática dos posts (Cloudflare m2m100), com cache em memória
+const traducoes = new Map<string, string>();
+app.post('/traduzir', async (req, res) => {
+  await tx((db) => eu(db, req.headers.authorization));
+  const para = req.body.para === 'es' ? 'es' : 'en';
+  const textos = (Array.isArray(req.body.textos) ? req.body.textos : []).slice(0, 30).map((t: unknown) => String(t).slice(0, 280));
+  const saida = await Promise.all(textos.map(async (texto: string) => {
+    const chave = `${para}:${texto}`;
+    if (traducoes.has(chave)) return traducoes.get(chave);
+    try {
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/@cf/meta/m2m100-1.2b`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: texto, source_lang: 'pt', target_lang: para }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      const traduzido = ((await r.json()) as any).result?.translated_text;
+      if (!traduzido) return texto;
+      if (traducoes.size > 2000) traducoes.clear();
+      traducoes.set(chave, traduzido);
+      return traduzido;
+    } catch {
+      return texto; // sem tradução, mostra o original
+    }
+  }));
+  res.json({ textos: saida });
+});
+
 app.get('/transparencia', async (_req, res) => {
   const { rows } = await tx((db) => db.query('select dados,elo from log order by n'));
   let anterior = '', integro = true;

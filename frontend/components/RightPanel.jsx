@@ -5,13 +5,16 @@ function emAlta(posts) {
   return Object.entries(total).sort((a, b) => b[1] - a[1]).slice(0, 5);
 }
 
+import { useUI } from '../lib/ui';
+
 export default function RightPanel({ topo, posts, pessoas, busca, onSearch, onFollow }) {
+  const t = useUI();
   return (
     <aside className="right">
       {topo}
-      <input id="q" placeholder="Buscar texto ou #tag" value={busca} onChange={(e) => onSearch(e.target.value)} />
+      <input id="q" placeholder={t.buscar} value={busca} onChange={(e) => onSearch(e.target.value)} />
       <div className="box">
-        <h2>Hashtags em alta</h2>
+        <h2>{t.alta}</h2>
         {emAlta(posts).map(([tag, n]) => (
           <div className="row" key={tag}>
             <button className="tag" onClick={() => onSearch(tag)}>{tag}</button>
@@ -20,11 +23,11 @@ export default function RightPanel({ topo, posts, pessoas, busca, onSearch, onFo
         ))}
       </div>
       <div className="box">
-        <h2>Pessoas</h2>
+        <h2>{t.pessoas}</h2>
         {pessoas.map((u) => (
           <div className="row" key={u.nome}>
             <span>@{u.nome}</span>
-            <button onClick={() => onFollow(u.nome)}>{u.sigo ? 'Deixar de seguir' : 'Seguir'}</button>
+            <button onClick={() => onFollow(u.nome)}>{u.sigo ? t.deixar : t.seguir}</button>
           </div>
         ))}
       </div>

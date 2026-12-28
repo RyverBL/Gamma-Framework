@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
+import { useUI } from '../lib/ui';
 
 export default function Composer({ resposta, onCancel, onPosted, onLocal }) {
+  const u = useUI();
   const [texto, setTexto] = useState('');
   const [img, setImg] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -34,25 +36,25 @@ export default function Composer({ resposta, onCancel, onPosted, onLocal }) {
     <div className="box">
       {resposta && (
         <div className="row mute">
-          Respondendo a @{resposta.u}
-          <button onClick={onCancel}>Cancelar</button>
+          {u.respondendo} @{resposta.u}
+          <button onClick={onCancel}>{u.cancelar}</button>
         </div>
       )}
       <div className="wrap">
-        <textarea maxLength={280} placeholder="O que está acontecendo?" value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <label className="clip" title="Anexar imagem">
-          <input id="file" type="file" accept="image/*" aria-label="Anexar imagem" onChange={anexar} />🖼
+        <textarea maxLength={280} placeholder={u.oque} value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <label className="clip" title={u.anexar}>
+          <input id="file" type="file" accept="image/*" aria-label={u.anexar} onChange={anexar} />🖼
         </label>
       </div>
       {img && (
         <div className="draft">
           <img className="pic" src={img} alt="Prévia" />
-          <button id="drop" aria-label="Remover imagem" onClick={() => setImg(null)}>×</button>
+          <button id="drop" aria-label={u.remImg} onClick={() => setImg(null)}>×</button>
         </div>
       )}
       <div className="row">
         <span className="mute">{280 - texto.length}</span>
-        <button className="go" disabled={ocupado} onClick={publicar}>Publicar</button>
+        <button className="go" disabled={ocupado} onClick={publicar}>{u.publicar}</button>
       </div>
     </div>
   );

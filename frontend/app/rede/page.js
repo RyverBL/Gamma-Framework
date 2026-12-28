@@ -10,6 +10,9 @@ import RightPanel from '../../components/RightPanel';
 import { TestesRede } from '../../components/Testes';
 import { api, getToken } from '../../lib/api';
 import { entrar } from '../../lib/conta';
+import { useIdioma } from '../../components/Idioma';
+import { useUI } from '../../lib/ui';
+import useTraducao from '../../lib/useTraducao';
 import useExemplos from '../../lib/useExemplos';
 
 export default function Rede() {
@@ -20,6 +23,9 @@ export default function Rede() {
   const [falhou, setFalhou] = useState(false);
 
   const exemplos = useExemplos(dados?.eu.nome);
+  const u = useUI();
+  const { lingua } = useIdioma();
+  const traduzidos = useTraducao([...(dados?.posts ?? []), ...exemplos.posts], lingua);
 
   const carregar = useCallback(async () => {
     const r = await api('/feed', null, 'GET');
@@ -37,13 +43,13 @@ export default function Rede() {
 
   if (!dados) return (
     <div className="carregando" role="status">
-      {falhou ? <button onClick={iniciar}>Tentar novamente</button> : <span className="roda" aria-label="Carregando" />}
+      {falhou ? <button onClick={iniciar}>{u.tentar}</button> : <span className="roda" aria-label="Carregando" />}
     </div>
   );
 
   const { eu, usuarios } = dados;
   // posts do banco junto com os de exemplo, do mais novo ao mais antigo
-  const posts = [...dados.posts, ...exemplos.posts].sort((a, b) => new Date(b.criado) - new Date(a.criado));
+  const posts = [...traduzidos].sort((a, b) => new Date(b.criado) - new Date(a.criado));
   const sigo = [eu.nome, ...usuarios.filter((u) => u.sigo).map((u) => u.nome)];
   const moderando = aba === 'mod' && eu.moderador;
   const visiveis = posts
@@ -65,10 +71,10 @@ export default function Rede() {
       <Aviso />
       <aside>
         <h1><img className="logo-y" src="/logo-y.png" alt="Y" /></h1>
-        {menu('all', 'Início', 'inicio')}
-        {menu('following', 'Seguindo', 'seguindo')}
-        {eu.moderador && menu('mod', 'Moderação', 'moderacao')}
-        <Link className="botao" href="/simulador"><Icone nome="trocar" />Trocar aplicação</Link>
+        {menu('all', u.inicio, 'inicio')}
+        {menu('following', u.seguindo, 'seguindo')}
+        {eu.moderador && menu('mod', u.moderacao, 'moderacao')}
+        <Link className="botao" href="/simulador"><Icone nome="trocar" />{u.trocar}</Link>
       </aside>
       <main>
         <Composer key={eu.nome} resposta={resposta} onCancel={() => setResposta(null)} onLocal={exemplos.responder} onPosted={() => { setResposta(null); carregar(); }} />
@@ -77,7 +83,7 @@ export default function Rede() {
           <Post key={p.id} post={p} eu={eu.nome} moderando={moderando} onReply={setResposta}
             onAction={(id, acao) => (id < 0 ? exemplos.agir(id, acao, eu.nome) : agir(`/posts/${id}/${acao}`))} />
         ))}
-        {!visiveis.length && <p className="mute">Nada por aqui ainda.</p>}
+        {!visiveis.length && <p className="mute">{u.vazio}</p>}
       </main>
       <RightPanel topo={<Contas atual={eu.nome} onTroca={trocouConta} />} posts={posts}
         pessoas={usuarios.filter((u) => u.nome !== eu.nome).slice(0, 8)}

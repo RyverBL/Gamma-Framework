@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import Aviso from '../../components/Aviso';
 import Icone from '../../components/Icone';
 import { useIdioma } from '../../components/Idioma';
 import { TestesGerador } from '../../components/Testes';
@@ -48,6 +49,7 @@ export default function Gerador() {
 
   return (
     <main className={`chat ${itens.length ? '' : 'vazio'}`}>
+      <Aviso tipo="avisoGerador" />
       <div className="chat-topo">
         <Link href="/simulador">← {t.voltar}</Link>
         <details><summary>{t.testes}</summary><TestesGerador /></details>
