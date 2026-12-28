@@ -28,8 +28,6 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
             <div className="menu-post">
               {meu ? item('apagar', 'Apagar') : item('denunciar', 'Denunciar')}
               {meu && (p.ia || p.retido) && item('denunciar', 'Contestar')}
-              {moderando && item('manter', 'Manter')}
-              {moderando && item('remover', 'Remover e bloquear')}
             </div>
           )}
         </div>
@@ -51,11 +49,18 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
       <p>{p.texto}</p>
       {p.img && <img className="pic" src={p.img} alt={`Imagem de @${p.u}`} />}
 
-      <div className="acoes-post">
-        {icone('responder', 'Comentar', 0, false, () => onReply(p))}
-        {icone('repostar', 'Repostar', p.reps.length, p.reps.includes(eu), () => onAction(p.id, 'rep'))}
-        {icone('curtir', 'Curtir', p.likes.length, p.likes.includes(eu), () => onAction(p.id, 'like'))}
-      </div>
+      {moderando ? (
+        <div className="acoes-mod">
+          <button onClick={() => onAction(p.id, 'manter')}>Manter</button>
+          <button className="remover" onClick={() => onAction(p.id, 'remover')}>Remover</button>
+        </div>
+      ) : (
+        <div className="acoes-post">
+          {icone('responder', 'Comentar', 0, false, () => onReply(p))}
+          {icone('repostar', 'Repostar', p.reps.length, p.reps.includes(eu), () => onAction(p.id, 'rep'))}
+          {icone('curtir', 'Curtir', p.likes.length, p.likes.includes(eu), () => onAction(p.id, 'like'))}
+        </div>
+      )}
     </article>
   );
 }

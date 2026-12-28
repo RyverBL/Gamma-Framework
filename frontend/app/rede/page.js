@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Aviso from '../../components/Aviso';
 import Composer from '../../components/Composer';
 import Contas from '../../components/Contas';
+import Icone from '../../components/Icone';
 import Post from '../../components/Post';
 import RightPanel from '../../components/RightPanel';
 import { TestesRede } from '../../components/Testes';
@@ -50,8 +51,8 @@ export default function Rede() {
 
   const agir = async (rota) => { if (await api(rota)) await carregar(); };
   const trocouConta = () => { setAba('all'); setResposta(null); carregar(); };
-  const menu = (id, rotulo) => (
-    <button className={aba === id ? 'on' : ''} onClick={() => { setAba(id); carregar(); }}>{rotulo}</button>
+  const menu = (id, rotulo, icone) => (
+    <button className={aba === id ? 'on' : ''} onClick={() => { setAba(id); carregar(); }}><Icone nome={icone} />{rotulo}</button>
   );
 
   return (
@@ -59,10 +60,10 @@ export default function Rede() {
       <Aviso />
       <aside>
         <h1><img className="logo-y" src="/logo-y.png" alt="Y" /></h1>
-        {menu('all', 'Início')}
-        {menu('following', 'Seguindo')}
-        {eu.moderador && menu('mod', 'Moderação')}
-        <Link className="botao" href="/simulador">Trocar aplicação</Link>
+        {menu('all', 'Início', 'inicio')}
+        {menu('following', 'Seguindo', 'seguindo')}
+        {eu.moderador && menu('mod', 'Moderação', 'moderacao')}
+        <Link className="botao" href="/simulador"><Icone nome="trocar" />Trocar aplicação</Link>
       </aside>
       <main>
         <Composer key={eu.nome} resposta={resposta} onCancel={() => setResposta(null)} onPosted={() => { setResposta(null); carregar(); }} />

@@ -123,3 +123,7 @@ button.icone:hover,button.icone.ativo{color:var(--ac)}
 .roda{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--ac);animation:girar .8s linear infinite}
 @keyframes girar{to{transform:rotate(360deg)}}
 .logo-y{display:block;width:44px;height:auto}
+.app aside>button,.app aside .botao{display:flex;align-items:center;gap:10px}
+.acoes-mod{display:flex;justify-content:center;gap:12px;margin-top:12px}
+.acoes-mod button{min-width:120px}
+.acoes-mod .remover{color:#e5484d;border-color:#e5484d}
