@@ -45,13 +45,13 @@ export default function Post({ post: p, eu, moderando, onAction, onReply, onOpen
             <Icone nome="info" />
             <span role="tooltip">
               <b>{u.score} {score} {u.de}</b>
-              <br />{u.credenciais[score]}
+              <br />{!p.ia && score === 3 ? u.realSensivel : u.credenciais[score]}
             </span>
           </span>
           <span className="tag">{p.ia ? u.geradoIA : u.revisao}</span>
         </div>
       )}
-      {alcance(p) === 60 && <p className="alcance">{u.alcance}</p>}
+      {alcance(p) > 0 && alcance(p) < 100 && <p className="alcance">{u.alcance.replace('{n}', alcance(p))}</p>}
       {p.revisado && <p className="alcance">{u.revisado}</p>}
       <p>{p.texto}</p>
       {p.traduzido && <small className="mute">{u.traduzido}</small>}

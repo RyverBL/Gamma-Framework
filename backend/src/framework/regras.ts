@@ -15,10 +15,14 @@ const SENSIVEL = /\b(eleic\w*|voto|urna|vacina\w*|saude|surto|pix|investi\w*|urg
 const norm = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\x00-\x7f]/g, '');
 
 // com `sessao`, o bloqueio vale só para aquela simulação e não vai para o banco
+// Controle de alcance (percentual do público). A rede aplica; a regra é decidida só aqui.
+const ALCANCE_REDUZIDO = Number(process.env.ALCANCE_REDUZIDO ?? 60);
+const alcanceDo = (score: number) => (score === 5 ? 0 : score >= 3 ? ALCANCE_REDUZIDO : 100);
+
 export interface Publicacao { rede: string; texto: string; img: string | null; sessao?: string }
 export type Avaliacao =
   | { publicar: false; motivo: string }
-  | { publicar: true; ia: boolean; score: number; retido: boolean; procedencia: string | null; imagem: string | null };
+  | { publicar: true; ia: boolean; score: number; alcance: number; retido: boolean; procedencia: string | null; imagem: string | null };
 
 async function analisar(db: PoolClient, bruto: Buffer, sessao?: string): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; externo?: boolean; codigo?: string; c2pa?: boolean }> {
   if (sessao ? await estaBloqueada(sessao, bruto) : await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
@@ -67,12 +71,12 @@ export async function avaliar(db: PoolClient, { rede, texto, img: url, sessao }:
       imagem = `data:image/jpeg;base64,${assinada.toString('base64')}`;
     }
   }
-  // 0: sem sinais de IA; 1: completas; 2: sem C2PA válido; 3: completas com tema sensível;
+  // 0: sem sinais de IA; 1: completas; 2: sem C2PA válido; 3: completas ou foto real, com tema sensível;
   // 4: sem C2PA com tema sensível; 5: insuficientes ou suspeita. Bloqueadas não recebem score.
   const tema = SENSIVEL.test(norm(texto));
-  const score = a.revisar ? 5 : !a.ia ? 0 : a.c2pa ? (tema ? 3 : 1) : (tema ? 4 : 2);
+  const score = a.revisar ? 5 : !a.ia ? (url && tema ? 3 : 0) : a.c2pa ? (tema ? 3 : 1) : (tema ? 4 : 2);
   await registrar(db, 'circulacao', { rede, ia: a.ia, risco: String(score), suspeita: Boolean(a.revisar) });
-  return { publicar: true, ia: a.ia, score, retido: score >= 3, procedencia, imagem };
+  return { publicar: true, ia: a.ia, score, alcance: alcanceDo(score), retido: score >= 3, procedencia, imagem };
 }
 
 /** Decisão do moderador. Em "remover", `img` é o arquivo original que a rede guardou. */
@@ -85,5 +89,5 @@ export async function revisar(db: PoolClient, rede: string, decisao: string, img
     await db.query('insert into cofre(sha256,arquivo) values($1,$2) on conflict do nothing', [sha256(bruto), img]);
   }
   await registrar(db, 'revisao', { rede, decisao });
-  return { score: ia ? 2 : 0 }; // score de um post mantido
+  return { score: ia ? 2 : 0, alcance: 100 }; // post mantido após revisão humana: alcance total
 }
