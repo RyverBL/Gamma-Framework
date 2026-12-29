@@ -6,6 +6,7 @@ export default function Celular() {
   return (
     <figure className="palco">
       <img src="/celular.webp" alt={t.ilustracao} />
+      <figcaption>{t.ilustracao}</figcaption>
     </figure>
   );
 }

@@ -18,21 +18,8 @@ app.set('trust proxy', 'loopback'); // o Funnel repassa o IP do visitante
 app.use(cors({ origin: process.env.FRONT_URL }));
 app.use(express.json({ limit: '12mb' }));
 
-// Simulação sem senha: basta o @. Qualquer visitante pode usar qualquer conta, inclusive a de admin.
-const CONTAS = ['daniel', 'marina', 'leo', 'admin'];
+// Simulação sem senha. Contas e posts vivem no navegador; o banco só guarda o usuário usado para acessar a API.
 const criar = "insert into usuarios(nome,senha,moderador) values($1,'',$2) on conflict do nothing";
-
-app.use('/framework/v1', framework);
-
-app.get('/contas', async (_req, res) => {
-  res.json(await tx(async (db) => {
-    // a conta chegou a ser criada com acento
-    await db.query("update usuarios set nome='leo' where nome='léo' and not exists(select 1 from usuarios where nome='leo')");
-    for (const nome of CONTAS) await db.query(criar, [nome, nome === 'admin']);
-    await db.query("update usuarios set moderador=true where nome='admin'");
-    return { contas: (await db.query('select nome from usuarios order by id limit 100')).rows.map((r) => r.nome) };
-  }));
-});
 
 app.post('/entrar', limitar(120), async (req, res) => {
   const nome = String(req.body.nome ?? '').replace(/^@/, '').toLowerCase();
@@ -42,18 +29,6 @@ app.post('/entrar', limitar(120), async (req, res) => {
     return (await db.query('select id from usuarios where nome=$1', [nome])).rows[0].id;
   });
   res.json(criarToken(id));
-});
-
-app.get('/feed', async (req, res) => {
-  res.json(await tx(async (db) => {
-    const u = await eu(db, req.headers.authorization);
-    const reacao = (tipo: string) => `array(select x.nome from reacoes r join usuarios x on x.id=r.usuario where r.post=p.id and tipo='${tipo}')`;
-    const posts = await db.query(`select p.*, a.nome as u, ${reacao('like')} as likes, ${reacao('rep')} as reps
-      from posts p join usuarios a on a.id=p.autor where not retido or autor=$1 or $2 order by p.id desc limit 50`, [u.id, u.moderador]);
-    const usuarios = await db.query(`select nome, exists(select 1 from seguindo where seguidor=$1 and seguido=usuarios.id) as sigo
-      from usuarios order by nome limit 100`, [u.id]);
-    return { eu: u, posts: posts.rows, usuarios: usuarios.rows };
-  }));
 });
 
 app.post('/gerador/gerar', async (req, res) => {
@@ -74,68 +49,25 @@ app.post('/gerador/gerar', async (req, res) => {
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
-app.post('/posts', async (req, res) => {
+// A rede Y simulada só pede a decisão: nenhum post é gravado
+const sessaoDe = (v: unknown) => String(v ?? '').slice(0, 60) || 'sem-sessao';
+
+app.post('/simulador/publicar', async (req, res) => {
   const texto = String(req.body.texto ?? '').trim();
-  const url = req.body.img ? String(req.body.img) : null;
-  const recusa = await tx(async (db) => {
-    const u = await eu(db, req.headers.authorization);
-    if (texto.length > 280 || (!texto && !url)) throw new Erro('Escreva até 280 caracteres ou anexe uma imagem.');
-    // as regras ficam no framework; aqui só se grava o post da rede Y
-    const a = await avaliar(db, { rede: 'y', texto, img: url });
-    if (!a.publicar) return a.motivo;
-    const novo = await db.query('insert into posts(autor,texto,img,ia,risco,retido,denunciado,resposta_a,procedencia) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',
-      [u.id, texto, a.imagem, a.ia, String(a.score), a.retido, a.retido, req.body.resposta_a ?? null, a.procedencia]);
-    // arquivo bruto, guardado só enquanto o post existir (apagado em cascata)
-    if (url) await db.query('insert into originais(post,arquivo) values($1,$2)', [novo.rows[0].id, url]);
-  });
-  if (recusa) throw new Erro(recusa);
-  res.json({ ok: true });
+  const img = req.body.img ? String(req.body.img) : null;
+  if (texto.length > 280 || (!texto && !img)) throw new Erro('Escreva até 280 caracteres ou anexe uma imagem.');
+  res.json(await tx(async (db) => {
+    await eu(db, req.headers.authorization);
+    return avaliar(db, { rede: 'y', texto, img, sessao: sessaoDe(req.body.sessao) });
+  }));
 });
 
-app.post('/posts/:id/:acao', async (req, res) => {
-  const id = Number(req.params.id), acao = req.params.acao;
-  await tx(async (db) => {
-    const u = await eu(db, req.headers.authorization);
-    const p = (await db.query('select * from posts where id=$1', [id])).rows[0];
-    if (!p) throw new Erro('Post não encontrado.', 404);
-    if (acao === 'like' || acao === 'rep') {
-      const chave = [id, u.id, acao];
-      const { rowCount } = await db.query('delete from reacoes where post=$1 and usuario=$2 and tipo=$3', chave);
-      if (!rowCount) await db.query('insert into reacoes values($1,$2,$3)', chave);
-    } else if (acao === 'denunciar') { // também serve para contestar
-      await db.query('update posts set denunciado=true where id=$1', [id]);
-      await registrar(db, 'denuncia');
-    } else if (acao === 'apagar' && p.autor === u.id && !p.denunciado) {
-      await db.query('delete from posts where id=$1', [id]);
-    } else if (acao === 'manter' && u.moderador) {
-      const { score } = await revisar(db, 'y', 'manter', null, p.ia);
-      await db.query('update posts set denunciado=false, retido=false, risco=$2 where id=$1', [id, String(score)]);
-    } else if (acao === 'remover' && u.moderador) {
-      const guardado = (await db.query('select arquivo from originais where post=$1', [id])).rows[0]?.arquivo ?? p.img;
-      await revisar(db, 'y', 'remover', guardado);
-      await db.query('delete from posts where id=$1', [id]);
-    } else throw new Erro('Ação não permitida (posts em revisão não podem ser apagados).', 403);
-  });
-  res.json({ ok: true });
-});
-
-app.post('/seguir/:nome', async (req, res) => {
-  await tx(async (db) => {
-    const u = await eu(db, req.headers.authorization);
-    const alvo = (await db.query('select id from usuarios where nome=$1', [req.params.nome])).rows[0];
-    if (!alvo || alvo.id === u.id) return;
-    const par = [u.id, alvo.id];
-    const { rowCount } = await db.query('delete from seguindo where seguidor=$1 and seguido=$2', par);
-    if (!rowCount) await db.query('insert into seguindo values($1,$2)', par);
-  });
-  res.json({ ok: true });
-});
-
-// Resolução de soft binding: devolve o manifesto de um código TrustMark, sem dados de autoria
-app.get('/c2pa/manifestos/:codigo', async (req, res) => {
-  const { rows } = await tx((db) => db.query('select manifesto_c2pa from gerador.midias where trustmark=$1', [req.params.codigo]));
-  if (!rows[0]?.manifesto_c2pa) throw new Erro('Manifesto não encontrado.', 404);
-  res.type('application/c2pa').send(rows[0].manifesto_c2pa);
+app.post('/simulador/moderar', async (req, res) => {
+  const img = req.body.img ? String(req.body.img) : null;
+  res.json(await tx(async (db) => {
+    await eu(db, req.headers.authorization);
+    return revisar(db, 'y', String(req.body.decisao), img, Boolean(req.body.ia), sessaoDe(req.body.sessao));
+  }));
 });
 
 // Testes pela tela: só moderadores, porque o resultado ajudaria a contornar os filtros

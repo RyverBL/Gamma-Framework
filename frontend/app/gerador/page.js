@@ -7,16 +7,17 @@ import { useIdioma } from '../../components/Idioma';
 import { TestesGerador } from '../../components/Testes';
 import { api, getToken } from '../../lib/api';
 import { entrar } from '../../lib/conta';
+import { useSessao } from '../../lib/sessao';
 
 const textos = {
   pt: { voltar: 'Voltar', titulo: 'Que cena vai sair da sua imaginação?', sub: 'Descreva em inglês. Cada imagem nasce com marca d’água e credenciais de origem.',
-    campo: 'Descreva a imagem…', enviar: 'Gerar', baixar: 'Baixar imagem', criando: 'Criando sua imagem…', erro: 'Não consegui gerar essa imagem.', aviso: 'As imagens ficam só nesta sessão. Ao fechar ou sair da página, elas somem.', testes: 'Testes',
+    campo: 'Descreva a imagem…', enviar: 'Gerar', baixar: 'Baixar imagem', criando: 'Criando sua imagem…', erro: 'Não consegui gerar essa imagem.', aviso: 'As imagens ficam só nesta sessão. Elas somem quando o site é fechado.', testes: 'Testes',
     ideias: ['A flooded city street at night', 'A lighthouse on a floating island', 'A fox reading a newspaper'] },
   en: { voltar: 'Back', titulo: 'What scene is on your mind?', sub: 'Every image is born with a watermark and provenance credentials.',
-    campo: 'Describe the image…', enviar: 'Generate', baixar: 'Download image', criando: 'Creating your image…', erro: 'I could not generate that image.', aviso: 'Images stay only in this session. Close or leave the page and they are gone.', testes: 'Tests',
+    campo: 'Describe the image…', enviar: 'Generate', baixar: 'Download image', criando: 'Creating your image…', erro: 'I could not generate that image.', aviso: 'Images stay only in this session. They are gone when the site is closed.', testes: 'Tests',
     ideias: ['A flooded city street at night', 'A lighthouse on a floating island', 'A fox reading a newspaper'] },
   es: { voltar: 'Volver', titulo: '¿Qué escena tiene en mente?', sub: 'Describa en inglés. Cada imagen nace con marca de agua y credenciales de origen.',
-    campo: 'Describa la imagen…', enviar: 'Generar', baixar: 'Descargar imagen', criando: 'Creando su imagen…', erro: 'No pude generar esa imagen.', aviso: 'Las imágenes quedan solo en esta sesión. Al cerrar o salir de la página, desaparecen.', testes: 'Pruebas',
+    campo: 'Describa la imagen…', enviar: 'Generar', baixar: 'Descargar imagen', criando: 'Creando su imagen…', erro: 'No pude generar esa imagen.', aviso: 'Las imágenes quedan solo en esta sesión. Desaparecen al cerrar el sitio.', testes: 'Pruebas',
     ideias: ['A flooded city street at night', 'A lighthouse on a floating island', 'A fox reading a newspaper'] },
 };
 
@@ -25,9 +26,11 @@ export default function Gerador() {
   const t = textos[lingua];
   const [logado, setLogado] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [itens, setItens] = useState([]); // só em memória: some ao fechar a página
+  const [guardados, setItens] = useSessao('gerador', () => []); // dura enquanto o site estiver aberto
+  const itens = guardados ?? [];
   const fim = useRef(null);
-  const ocupado = itens.some((i) => i.gerando);
+  // pedidos interrompidos por recarregar a página não ficam travando o envio
+  const ocupado = itens.some((i) => i.gerando && Date.now() - i.id < 120_000);
 
   useEffect(() => {
     if (getToken()) setLogado(true);

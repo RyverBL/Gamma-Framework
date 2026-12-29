@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { api } from '../lib/api';
 import { useUI } from '../lib/ui';
 
-export default function Composer({ resposta, onCancel, onPosted, onLocal }) {
+export default function Composer({ resposta, onCancel, onPublicar }) {
   const u = useUI();
   const [texto, setTexto] = useState('');
   const [img, setImg] = useState(null);
@@ -24,12 +23,9 @@ export default function Composer({ resposta, onCancel, onPosted, onLocal }) {
   }
 
   const publicar = () => executar(async () => {
-    const exemplo = resposta?.id < 0; // comentário em post de exemplo fica só no navegador
-    if (exemplo && !img && texto.trim()) onLocal(texto.trim(), resposta.id);
-    else if (!(await api('/posts', { texto, img, resposta_a: exemplo ? null : resposta?.id ?? null }))) return;
+    if (!(await onPublicar(texto.trim(), img, resposta?.id ?? null))) return;
     setTexto('');
     setImg(null);
-    onPosted();
   });
 
   return (

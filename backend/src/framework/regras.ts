@@ -9,17 +9,19 @@ import { registrar, sha256 } from '../db';
 import { consultar } from '../gerador';
 import { lerC2PA, reassinarC2PA } from '../identificadores';
 import { abrir, comprimir, probIA } from '../imagem';
+import { bloquear, estaBloqueada } from './sessao';
 
 const SENSIVEL = /\b(eleic\w*|voto|urna|vacina\w*|saude|surto|pix|investi\w*|urgente|golpe)\b/;
 const norm = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\x00-\x7f]/g, '');
 
-export interface Publicacao { rede: string; texto: string; img: string | null }
+// com `sessao`, o bloqueio vale só para aquela simulação e não vai para o banco
+export interface Publicacao { rede: string; texto: string; img: string | null; sessao?: string }
 export type Avaliacao =
   | { publicar: false; motivo: string }
   | { publicar: true; ia: boolean; score: number; retido: boolean; procedencia: string | null; imagem: string | null };
 
-async function analisar(db: PoolClient, bruto: Buffer): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; externo?: boolean; codigo?: string; c2pa?: boolean }> {
-  if (await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
+async function analisar(db: PoolClient, bruto: Buffer, sessao?: string): Promise<{ ia: boolean; motivo?: string; revisar?: boolean; suspeita?: boolean; externo?: boolean; codigo?: string; c2pa?: boolean }> {
+  if (sessao ? await estaBloqueada(sessao, bruto) : await buscar(db, 'bloqueada', bruto)) return { ia: false, motivo: 'Esta imagem foi bloqueada após revisão.' };
   const { origem, codigo, c2pa } = await consultar(db, bruto);
   if (origem === 'credenciado') return { ia: true, codigo, c2pa };
   if (origem === 'parcial') return { ia: true, revisar: true, codigo };
@@ -46,12 +48,12 @@ async function descrever(db: PoolClient, bruto: Buffer, a: Awaited<ReturnType<ty
   return { original, procedencia: `${situacao}. ${detalhe}` };
 }
 
-export async function avaliar(db: PoolClient, { rede, texto, img: url }: Publicacao): Promise<Avaliacao> {
+export async function avaliar(db: PoolClient, { rede, texto, img: url, sessao }: Publicacao): Promise<Avaliacao> {
   let a: Awaited<ReturnType<typeof analisar>> = { ia: false };
   let imagem: string | null = null, procedencia: string | null = null;
   if (url) {
     const bruto = abrir(url); // verifica antes de comprimir
-    a = await analisar(db, bruto);
+    a = await analisar(db, bruto, sessao);
     if (a.motivo) {
       await registrar(db, 'imagem_recusada', { rede, motivo: a.motivo });
       return { publicar: false, motivo: a.motivo };
@@ -74,9 +76,10 @@ export async function avaliar(db: PoolClient, { rede, texto, img: url }: Publica
 }
 
 /** Decisão do moderador. Em "remover", `img` é o arquivo original que a rede guardou. */
-export async function revisar(db: PoolClient, rede: string, decisao: string, img: string | null, ia = false) {
+export async function revisar(db: PoolClient, rede: string, decisao: string, img: string | null, ia = false, sessao?: string) {
   if (decisao !== 'manter' && decisao !== 'remover') throw new Erro('Decisão inválida.');
-  if (decisao === 'remover' && img) {
+  if (decisao === 'remover' && img && sessao) await bloquear(sessao, abrir(img));
+  else if (decisao === 'remover' && img) {
     const bruto = abrir(img);
     await indexar(db, 'bloqueada', sha256(bruto), bruto);
     await db.query('insert into cofre(sha256,arquivo) values($1,$2) on conflict do nothing', [sha256(bruto), img]);

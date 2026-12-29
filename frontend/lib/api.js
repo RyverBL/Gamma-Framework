@@ -17,7 +17,7 @@ export async function api(rota, corpo, metodo = 'POST') {
   }
   const json = await res.json().catch(() => ({}));
   if (res.ok) return json;
-  if (res.status === 401 && rota === '/feed') {
+  if (res.status === 401 && rota !== '/entrar') {
     setToken(null);
     location.reload();
   } else alert(typeof json.detail === 'string' ? json.detail : 'Não foi possível concluir.');
