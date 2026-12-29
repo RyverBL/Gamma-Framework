@@ -50,7 +50,9 @@ app.post('/gerador/gerar', async (req, res) => {
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
 // A rede Y simulada só pede a decisão: nenhum post é gravado
-const sessaoDe = (v: unknown) => String(v ?? '').slice(0, 60) || 'sem-sessao';
+// cada rede tem sua própria lista de bloqueio na sessão: o compartilhamento virá com a interoperabilidade
+const redeDe = (v: unknown) => (v === 'gamagram' ? 'gamagram' : 'y');
+const sessaoDe = (rede: string, v: unknown) => `${rede}:${String(v ?? '').slice(0, 60)}`;
 
 app.post('/simulador/publicar', async (req, res) => {
   const texto = String(req.body.texto ?? '').trim();
@@ -58,7 +60,7 @@ app.post('/simulador/publicar', async (req, res) => {
   if (texto.length > 280 || (!texto && !img)) throw new Erro('Escreva até 280 caracteres ou anexe uma imagem.');
   res.json(await tx(async (db) => {
     await eu(db, req.headers.authorization);
-    return avaliar(db, { rede: 'y', texto, img, sessao: sessaoDe(req.body.sessao) });
+    return avaliar(db, { rede: redeDe(req.body.rede), texto, img, sessao: sessaoDe(redeDe(req.body.rede), req.body.sessao) });
   }));
 });
 
@@ -66,7 +68,7 @@ app.post('/simulador/moderar', async (req, res) => {
   const img = req.body.img ? String(req.body.img) : null;
   res.json(await tx(async (db) => {
     await eu(db, req.headers.authorization);
-    return revisar(db, 'y', String(req.body.decisao), img, Boolean(req.body.ia), sessaoDe(req.body.sessao));
+    return revisar(db, redeDe(req.body.rede), String(req.body.decisao), img, Boolean(req.body.ia), sessaoDe(redeDe(req.body.rede), req.body.sessao));
   }));
 });
 

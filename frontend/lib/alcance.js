@@ -1,10 +1,5 @@
-// Controle de alcance: scores 3 e 4 chegam a 60% do público até a revisão humana; 5 fica retido.
-const ALCANCE_REDUZIDO = 60;
-
-export function alcance(p) {
-  if (!p.retido) return 100;
-  return p.risco === '3' || p.risco === '4' ? ALCANCE_REDUZIDO : 0;
-}
+// A rede apenas aplica o alcance que a API do framework decidiu para cada post.
+export const alcance = (p) => p.alcance ?? (p.retido ? 0 : 100);
 
 // sorteio estável: a mesma conta sempre vê (ou não vê) o mesmo post
 function posicao(texto) {

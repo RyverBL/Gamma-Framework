@@ -41,13 +41,13 @@ function criar(u, [texto, figura, sinais], minutos = 0, respostaA = null) {
 }
 const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)];
 
-export const postsIniciais = () => inicial.map(([u, ...post], i) => criar(u, post, (i + 1) * 7));
+export const postsIniciais = (soFotos) => inicial.filter(([, , figura]) => !soFotos || figura).map(([u, ...post], i) => criar(u, post, (i + 1) * 7));
 
 /** Um post (às vezes dois) de contas diferentes da que está em uso. */
-export function novoExemplo(eu, posts) {
+export function novoExemplo(eu, posts, soFotos) {
   const outros = CONTAS.filter((c) => c !== eu);
   const autores = Math.random() < 0.2 ? outros.slice(0, 2) : [sortear(outros)];
-  const livres = novos.filter((n) => !posts.slice(0, 5).some((p) => p.texto === n[0]));
+  const livres = novos.filter((n) => (!soFotos || n[1]) && !posts.slice(0, 5).some((p) => p.texto === n[0]));
   const inicio = Math.floor(Math.random() * livres.length);
   return autores.map((u, i) => criar(u, livres[(inicio + i) % livres.length]));
 }

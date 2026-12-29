@@ -5,11 +5,12 @@ import { entrar } from './conta';
 import { idSessao, useSessao } from './sessao';
 import { novoExemplo, postsIniciais } from './exemplos';
 
-const inicial = () => ({ conta: 'daniel', contas: ['daniel', 'marina', 'leo', 'admin'], seguindo: {}, posts: postsIniciais() });
+const inicial = (soFotos) => ({ conta: 'daniel', contas: ['daniel', 'marina', 'leo', 'admin'], seguindo: {}, posts: postsIniciais(soFotos) });
 const alternar = (lista, nome) => (lista.includes(nome) ? lista.filter((n) => n !== nome) : [...lista, nome]);
 
-export default function useRede() {
-  const [rede, setRede] = useSessao('rede', inicial);
+export default function useRede(nomeRede = 'y') {
+  const soFotos = nomeRede === 'gamagram';
+  const [rede, setRede] = useSessao(soFotos ? 'gamagram' : 'rede', () => inicial(soFotos));
   const conta = rede?.conta;
   const mudarPosts = (f) => setRede((r) => ({ ...r, posts: f(r.posts).slice(0, 40) }));
 
@@ -19,16 +20,16 @@ export default function useRede() {
 
   useEffect(() => {
     if (!conta) return;
-    const relogio = setInterval(() => mudarPosts((posts) => [...novoExemplo(conta, posts), ...posts]), 45_000);
+    const relogio = setInterval(() => mudarPosts((posts) => [...novoExemplo(conta, posts, soFotos), ...posts]), 45_000);
     return () => clearInterval(relogio);
   }, [conta]);
 
   async function publicar(texto, img, respostaA) {
-    const a = await api('/simulador/publicar', { texto, img, sessao: idSessao() });
+    const a = await api('/simulador/publicar', { texto, img, sessao: idSessao(), rede: nomeRede });
     if (!a) return false;
     if (!a.publicar) { alert(a.motivo); return false; }
     mudarPosts((posts) => [{
-      id: Date.now(), u: conta, texto, img: a.imagem, original: img, ia: a.ia, risco: String(a.score), retido: a.retido,
+      id: Date.now(), u: conta, texto, img: a.imagem, original: img, ia: a.ia, risco: String(a.score), alcance: a.alcance, retido: a.retido,
       denunciado: a.retido, procedencia: a.procedencia, resposta_a: respostaA, criado: new Date().toISOString(), likes: [], reps: [],
     }, ...posts]);
     return true;
@@ -37,10 +38,12 @@ export default function useRede() {
   async function agir(id, acao) {
     const alvo = rede.posts.find((p) => p.id === id);
     if (!alvo) return;
+    let liberado = 100; // posts de exemplo são simulados no navegador
     // moderação de posts publicados passa pelas regras do framework
     if (id > 0 && (acao === 'manter' || acao === 'remover')) {
-      const r = await api('/simulador/moderar', { decisao: acao, img: alvo.original ?? null, ia: alvo.ia, sessao: idSessao() });
+      const r = await api('/simulador/moderar', { decisao: acao, img: alvo.original ?? null, ia: alvo.ia, sessao: idSessao(), rede: nomeRede });
       if (!r) return;
+      if (acao === 'manter') liberado = r.alcance;
     }
     mudarPosts((posts) => {
       if (acao === 'apagar' || acao === 'remover') return posts.filter((p) => p.id !== id);
@@ -50,7 +53,7 @@ export default function useRede() {
         if (acao === 'rep') return { ...p, reps: alternar(p.reps, conta) };
         if (acao === 'denunciar') return { ...p, denunciado: true };
         // a revisão humana libera o alcance total; o score continua registrando o que foi encontrado
-        return { ...p, denunciado: false, retido: false, revisado: true };
+        return { ...p, denunciado: false, retido: false, revisado: true, alcance: liberado };
       });
     });
   }
@@ -64,5 +67,7 @@ export default function useRede() {
 
   const seguir = (nome) => setRede((r) => ({ ...r, seguindo: { ...r.seguindo, [r.conta]: alternar(r.seguindo[r.conta] ?? [], nome) } }));
 
-  return { rede, publicar, agir, trocar, seguir };
+  const comentar = (id, texto) => mudarPosts((posts) => posts.map((p) => (p.id === id ? { ...p, comentarios: [...(p.comentarios ?? []), { u: conta, texto }] } : p)));
+
+  return { rede, publicar, agir, trocar, seguir, comentar };
 }
