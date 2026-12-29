@@ -77,7 +77,7 @@ O asterisco indica que variações também contam (`eleic*` inclui "eleição" e
 ### 2. Identificação
 | Item | Situação | Como funciona |
 |---|---|---|
-| Marca d'água (SynthID no rascunho) | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
+| Watermarking invisível | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
 | C2PA | Implementado, com certificado de teste | Manifesto de criação com vínculo ao TrustMark, validação de qualquer arquivo e cadeia de edições na publicação. Distingue assinatura válida de emissor confiável (lista local), e o manifesto é recuperável pelo código do TrustMark em `/c2pa/manifestos/:codigo`. O certificado não está na lista oficial do C2PA. |
 | Perceptual ID | Implementado | PDQ, o hash do Meta ThreatExchange, complementado por SSCD e ORB |
 | Armazenamento | Simplificado | `gerador.midias` não permite alteração nem exclusão; `gerador.autoria` e `gerador.indice` não têm essa trava |
@@ -211,3 +211,14 @@ Em `backend/testes/`, crie `sinteticas` (arquivos baixados do próprio gerador),
 - O modelo SSCD é uma exportação ONNX de terceiros.
 - Do Meta ThreatExchange não há conexão com a rede de compartilhamento.
 - O limite de tentativas de login e cadastro fica em memória e zera quando a API reinicia.
+
+## API do framework
+
+As regras de publicação e moderação ficam em `backend/src/framework/regras.ts` e valem para qualquer rede social. A rede Y as chama direto no servidor. Uma rede em outro servidor usa HTTP, com o cabeçalho `x-api-key` cadastrado em `FRAMEWORK_CHAVES` (formato `nome:chave`). A chave fica no backend da rede, nunca no front.
+
+| Rota | Envia | Recebe |
+|---|---|---|
+| `POST /framework/v1/avaliar` | `{ "texto": "...", "img": "data:image/..." }` | `publicar`, `motivo` ou `ia`, `score`, `retido`, `procedencia`, `imagem` |
+| `POST /framework/v1/revisar` | `{ "decisao": "manter" ou "remover", "img": "arquivo original", "ia": true }` | `score` |
+
+A rede guarda contas, posts e o arquivo original enquanto o post existir.

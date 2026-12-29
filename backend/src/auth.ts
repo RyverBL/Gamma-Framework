@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PoolClient } from 'pg';
 
 if (!process.env.SECRET) throw new Error('Defina a variável SECRET.');
@@ -10,9 +10,6 @@ export class Erro extends Error {
 
 export const assinar = (texto: string) => createHmac('sha256', SECRET).update(texto).digest('hex');
 export const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-
-export const hashSenha = (senha: string, sal = randomBytes(16).toString('hex')) =>
-  `${sal}$${scryptSync(senha, sal, 64).toString('hex')}`;
 
 export function criarToken(id: number) {
   const base = `${id}.${Math.floor(Date.now() / 1000) + 86400}`;
