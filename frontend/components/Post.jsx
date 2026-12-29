@@ -1,10 +1,11 @@
 import { useIdioma } from './Idioma';
 import { useState } from 'react';
+import { alcance } from '../lib/alcance';
 import Icone from './Icone';
 import { useUI } from '../lib/ui';
 
 
-export default function Post({ post: p, eu, moderando, onAction, onReply }) {
+export default function Post({ post: p, eu, moderando, onAction, onReply, onOpen, detalhe, totalRespostas = 0 }) {
   const [menu, setMenu] = useState(false);
   const u = useUI();
   const { lingua } = useIdioma();
@@ -22,9 +23,10 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
   );
 
   return (
-    <article className={p.resposta_a ? 'reply' : ''}>
+    <article className={`${p.resposta_a ? 'reply' : ''} ${detalhe ? 'detalhado' : 'clicavel'}`}
+      onClick={(e) => { if (!detalhe && !e.target.closest('button,a,.dica,.mais') && !window.getSelection().toString()) onOpen(p.id); }}>
       <div className="topo-post">
-        <span><b>@{p.u}</b> <span className="mute">{new Date(p.criado).toLocaleString({ pt: 'pt-BR', en: 'en-US', es: 'es-ES' }[lingua])}</span></span>
+        <span><b>@{p.u}</b> <a className="mute data" href={`/rede/${p.id}`} onClick={(e) => { e.preventDefault(); onOpen(p.id); }}>{new Date(p.criado).toLocaleString({ pt: 'pt-BR', en: 'en-US', es: 'es-ES' }[lingua])}</a></span>
         <div className="mais" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
           <button className="icone" aria-label={u.opcoes} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icone nome="mais" /></button>
           {menu && (
@@ -49,6 +51,8 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
           <span className="tag">{p.ia ? u.geradoIA : u.revisao}</span>
         </div>
       )}
+      {alcance(p) === 60 && <p className="alcance">{u.alcance}</p>}
+      {p.revisado && <p className="alcance">{u.revisado}</p>}
       <p>{p.texto}</p>
       {p.traduzido && <small className="mute">{u.traduzido}</small>}
       {p.img && <img className="pic" src={p.img} alt={`@${p.u}`} />}
@@ -60,7 +64,7 @@ export default function Post({ post: p, eu, moderando, onAction, onReply }) {
         </div>
       ) : (
         <div className="acoes-post">
-          {icone('responder', u.comentar, 0, false, () => onReply(p))}
+          {icone('responder', u.comentar, totalRespostas, false, () => onReply(p))}
           {icone('repostar', u.repostar, p.reps.length, p.reps.includes(eu), () => onAction(p.id, 'rep'))}
           {icone('curtir', u.curtir, p.likes.length, p.likes.includes(eu), () => onAction(p.id, 'like'))}
         </div>

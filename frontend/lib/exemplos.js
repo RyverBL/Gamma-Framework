@@ -25,7 +25,7 @@ const traducoes = {"Testei o gerador e saiu esse farol flutuando. #arte": {"en":
 
 function criar(u, [texto, figura, sinais], minutos = 0, respostaA = null) {
   return {
-    id: -(Date.now() + Math.random()), u, texto, textos: traducoes[texto], img: figura ? `/posts/${figura}.jpg` : null,
+    id: -(Date.now() * 1000 + Math.floor(Math.random() * 1000)), u, texto, textos: traducoes[texto], img: figura ? `/posts/${figura}.jpg` : null,
     ia: false, risco: '0', retido: false, denunciado: false, procedencia: null, ...sinais,
     resposta_a: respostaA, criado: new Date(Date.now() - minutos * 60_000).toISOString(), likes: [], reps: [],
   };

@@ -170,3 +170,10 @@ a.baixar:hover,a.baixar:focus-visible{color:var(--ac);background:var(--tint)}
 .ideias button{border-radius:20px;font-size:.9rem;color:var(--mute)}
 .entrada small{display:block;text-align:center;color:var(--mute);margin-top:10px;font-size:.75rem}
 @media(max-width:600px){.chat{height:calc(100dvh - 85px)}}
+article.clicavel{cursor:pointer}
+article.clicavel:hover{border-color:var(--ac)}
+article.detalhado{font-size:1.1rem}
+a.data{text-decoration:none}
+a.data:hover{text-decoration:underline}
+.alcance{margin:6px 0 0;font-size:.85rem;color:var(--mute)}
+.voltar{margin:0 0 10px}

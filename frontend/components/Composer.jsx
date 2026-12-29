@@ -33,7 +33,7 @@ export default function Composer({ resposta, onCancel, onPublicar }) {
       {resposta && (
         <div className="row mute">
           {u.respondendo} @{resposta.u}
-          <button onClick={onCancel}>{u.cancelar}</button>
+          {onCancel && <button onClick={onCancel}>{u.cancelar}</button>}
         </div>
       )}
       <div className="wrap">

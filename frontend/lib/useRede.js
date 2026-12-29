@@ -49,7 +49,8 @@ export default function useRede() {
         if (acao === 'like') return { ...p, likes: alternar(p.likes, conta) };
         if (acao === 'rep') return { ...p, reps: alternar(p.reps, conta) };
         if (acao === 'denunciar') return { ...p, denunciado: true };
-        return { ...p, denunciado: false, retido: false, risco: p.ia ? '2' : '0' };
+        // a revisão humana libera o alcance total; o score continua registrando o que foi encontrado
+        return { ...p, denunciado: false, retido: false, revisado: true };
       });
     });
   }
