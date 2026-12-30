@@ -51,7 +51,7 @@ app.post('/gerador/gerar', async (req, res) => {
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */
 // A rede Y simulada só pede a decisão: nenhum post é gravado
 // cada rede tem sua própria lista de bloqueio na sessão: o compartilhamento virá com a interoperabilidade
-const redeDe = (v: unknown) => (v === 'gamagram' ? 'gamagram' : 'y');
+const redeDe = (v: unknown) => (v === 'gammagram' ? 'gammagram' : 'y');
 const sessaoDe = (rede: string, v: unknown) => `${rede}:${String(v ?? '').slice(0, 60)}`;
 
 app.post('/simulador/publicar', async (req, res) => {

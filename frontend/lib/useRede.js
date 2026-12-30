@@ -9,8 +9,8 @@ const inicial = (soFotos) => ({ conta: 'daniel', contas: ['daniel', 'marina', 'l
 const alternar = (lista, nome) => (lista.includes(nome) ? lista.filter((n) => n !== nome) : [...lista, nome]);
 
 export default function useRede(nomeRede = 'y') {
-  const soFotos = nomeRede === 'gamagram';
-  const [rede, setRede] = useSessao(soFotos ? 'gamagram' : 'rede', () => inicial(soFotos));
+  const soFotos = nomeRede === 'gammagram';
+  const [rede, setRede] = useSessao(soFotos ? 'gammagram' : 'rede', () => inicial(soFotos));
   const conta = rede?.conta;
   const mudarPosts = (f) => setRede((r) => ({ ...r, posts: f(r.posts).slice(0, 40) }));
 

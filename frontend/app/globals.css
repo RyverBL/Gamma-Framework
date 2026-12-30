@@ -190,8 +190,13 @@ a.data:hover{text-decoration:underline}
 .foto-post .corpo p{margin:4px 0}
 .comentar{display:flex;gap:8px;margin-top:8px}
 .comentar input{flex:1;min-width:0}
-.escolher-foto{display:grid;place-items:center;gap:6px;min-height:120px;border:1px dashed var(--line);border-radius:10px;cursor:pointer;color:var(--mute)}
-.escolher-foto:focus-within{border-color:var(--ac)}
+.novo-post{width:100%;max-width:470px;max-height:94vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.novo-topo,.novo-rodape{display:flex;justify-content:space-between;align-items:center;padding:8px 14px}
+.novo-topo h2{margin:0}
+.escolher-foto{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;cursor:pointer;color:var(--mute);background:var(--bg);border-block:1px solid var(--line)}
+.escolher-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.escolher-foto:focus-within{outline:2px solid var(--ac);outline-offset:-2px}
 .escolher-foto input{position:absolute;opacity:0;width:1px;height:1px}
+.novo-post textarea{display:block;border:0;border-bottom:1px solid var(--line);border-radius:0;resize:none;background:transparent;padding:12px 14px}
 @media(max-width:960px){.gama{grid-template-columns:200px minmax(0,1fr)}}
 @media(max-width:640px){.gama{grid-template-columns:minmax(0,1fr)}}
