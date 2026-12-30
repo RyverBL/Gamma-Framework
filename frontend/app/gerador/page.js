@@ -7,6 +7,7 @@ import { useIdioma } from '../../components/Idioma';
 import { TestesGerador } from '../../components/Testes';
 import { api, getToken } from '../../lib/api';
 import { entrar } from '../../lib/conta';
+import { registrarGeracao } from '../../lib/registro';
 import { useSessao } from '../../lib/sessao';
 
 const textos = {
@@ -45,6 +46,7 @@ export default function Gerador() {
     setPrompt('');
     setItens((antes) => [...antes, { id, pedido, gerando: true }]);
     const r = await api('/gerador/gerar', { texto: pedido });
+    if (r?.ident) registrarGeracao(r.ident);
     setItens((antes) => antes.map((i) => (i.id === id ? { id, pedido, img: r?.img } : i)));
   }
 

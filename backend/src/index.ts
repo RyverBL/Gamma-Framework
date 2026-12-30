@@ -45,7 +45,11 @@ app.post('/gerador/gerar', async (req, res) => {
     throw new Erro('Gerador indisponível ou cota diária esgotada.', 503);
   });
   await tx(async (db) => registrar(db, 'geracao', { midia: await registrarMidia(db, midia, u.id) }));
-  res.json({ img: `data:image/jpeg;base64,${midia.imagem.toString('base64')}` });
+  res.json({
+    img: `data:image/jpeg;base64,${midia.imagem.toString('base64')}`,
+    // identificadores (sem autoria), para a tela que mostra o banco da sessão
+    ident: { id: sha256(midia.imagem), pdq: midia.hash, trustmark: midia.codigo, manifesto: midia.manifestoC2pa.length, modelo: 'flux-1-schnell' },
+  });
 });
 
 /** Devolve se é IA e, quando for o caso, o motivo da recusa. */

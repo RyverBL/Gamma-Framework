@@ -7,7 +7,7 @@ import { Erro } from '../auth';
 import { buscar, indexar } from '../cascata';
 import { registrar, sha256 } from '../db';
 import { consultar } from '../gerador';
-import { lerC2PA, reassinarC2PA } from '../identificadores';
+import { lerC2PA, pdq, reassinarC2PA } from '../identificadores';
 import { abrir, comprimir, probIA } from '../imagem';
 import { bloquear, estaBloqueada } from './sessao';
 
@@ -89,5 +89,5 @@ export async function revisar(db: PoolClient, rede: string, decisao: string, img
     await db.query('insert into cofre(sha256,arquivo) values($1,$2) on conflict do nothing', [sha256(bruto), img]);
   }
   await registrar(db, 'revisao', { rede, decisao });
-  return { score: ia ? 2 : 0, alcance: 100 }; // post mantido após revisão humana: alcance total
+  return { score: ia ? 2 : 0, alcance: 100, hash: decisao === 'remover' && img ? await pdq(abrir(img)) : null }; // post mantido após revisão humana: alcance total
 }

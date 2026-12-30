@@ -20,7 +20,7 @@ const banco = () => new Promise((ok, falha) => {
 const pedir = (r) => new Promise((ok, falha) => { r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });
 const loja = async () => (await banco()).transaction('sessao', 'readwrite').objectStore('sessao');
 
-async function carregar(chave, inicial) {
+export async function carregar(chave, inicial) {
   if (chave in memoria) return;
   let valor;
   try {

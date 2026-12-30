@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { api } from './api';
 import { entrar } from './conta';
+import { registrarDenuncia, registrarPublicacao, registrarRevisao } from './registro';
 import { idSessao, useSessao } from './sessao';
 import { novoExemplo, postsIniciais } from './exemplos';
 
@@ -27,6 +28,7 @@ export default function useRede(nomeRede = 'y') {
   async function publicar(texto, img, respostaA) {
     const a = await api('/simulador/publicar', { texto, img, sessao: idSessao(), rede: nomeRede });
     if (!a) return false;
+    registrarPublicacao(nomeRede, a, Boolean(img));
     if (!a.publicar) { alert(a.motivo); return false; }
     mudarPosts((posts) => [{
       id: Date.now(), u: conta, texto, img: a.imagem, original: img, ia: a.ia, risco: String(a.score), alcance: a.alcance, retido: a.retido,
@@ -38,13 +40,16 @@ export default function useRede(nomeRede = 'y') {
   async function agir(id, acao) {
     const alvo = rede.posts.find((p) => p.id === id);
     if (!alvo) return;
-    let liberado = 100; // posts de exemplo são simulados no navegador
+    let liberado = 100, hash = null; // posts de exemplo são simulados no navegador
     // moderação de posts publicados passa pelas regras do framework
     if (id > 0 && (acao === 'manter' || acao === 'remover')) {
       const r = await api('/simulador/moderar', { decisao: acao, img: alvo.original ?? null, ia: alvo.ia, sessao: idSessao(), rede: nomeRede });
       if (!r) return;
       if (acao === 'manter') liberado = r.alcance;
+      hash = r.hash;
     }
+    if (acao === 'denunciar') registrarDenuncia(nomeRede);
+    if (acao === 'manter' || acao === 'remover') registrarRevisao(nomeRede, acao, alvo, hash);
     mudarPosts((posts) => {
       if (acao === 'apagar' || acao === 'remover') return posts.filter((p) => p.id !== id);
       return posts.map((p) => {
