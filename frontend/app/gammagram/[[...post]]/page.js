@@ -1,15 +1,16 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
-import Aviso from '../../components/Aviso';
-import Contas from '../../components/Contas';
-import Icone from '../../components/Icone';
-import { useIdioma } from '../../components/Idioma';
-import PostFoto from '../../components/PostFoto';
-import { podeVer } from '../../lib/alcance';
-import useRede from '../../lib/useRede';
-import useTraducao from '../../lib/useTraducao';
-import { useUI } from '../../lib/ui';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import Aviso from '../../../components/Aviso';
+import Contas from '../../../components/Contas';
+import Icone from '../../../components/Icone';
+import { useIdioma } from '../../../components/Idioma';
+import PostFoto from '../../../components/PostFoto';
+import { podeVer } from '../../../lib/alcance';
+import useRede from '../../../lib/useRede';
+import useTraducao from '../../../lib/useTraducao';
+import { useUI } from '../../../lib/ui';
 
 function NovaFoto({ onPublicar, onFechar }) {
   const u = useUI();
@@ -62,6 +63,17 @@ export default function Gammagram() {
   const { lingua } = useIdioma();
   const posts = useTraducao(rede?.posts ?? [], lingua);
 
+  // cada foto tem o endereço /gammagram/<id>, sem desmontar a tela
+  const rota = usePathname();
+  const aberto = rota.startsWith('/gammagram/') ? Number(rota.slice('/gammagram/'.length)) : null;
+  const rolagem = useRef(0);
+  useEffect(() => { window.scrollTo(0, aberto === null ? rolagem.current : 0); }, [aberto]);
+  const abrirPost = (id) => {
+    rolagem.current = window.scrollY;
+    window.history.pushState({ deDentro: true }, '', `/gammagram/${id}`);
+  };
+  const voltar = () => (window.history.state?.deDentro ? window.history.back() : window.history.pushState({}, '', '/gammagram'));
+
   if (!rede) return <div className="carregando" role="status"><span className="roda" aria-label="…" /></div>;
 
   const eu = { nome: rede.conta, moderador: rede.conta === 'admin' };
@@ -70,7 +82,13 @@ export default function Gammagram() {
     .filter((p) => podeVer(p, eu) && (!moderando || p.denunciado))
     .sort((a, b) => new Date(b.criado) - new Date(a.criado));
   const menu = (id, rotulo, icone) => (
-    <button className={aba === id ? 'on' : ''} onClick={() => setAba(id)}><Icone nome={icone} />{rotulo}</button>
+    <button className={aba === id ? 'on' : ''} onClick={() => { setAba(id); if (aberto !== null) voltar(); }}><Icone nome={icone} />{rotulo}</button>
+  );
+
+  const post = aberto === null ? null : posts.find((p) => p.id === aberto && podeVer(p, eu));
+  const cartao = (p, detalhe) => (
+    <PostFoto key={`${p.id}-${eu.nome}`} post={p} eu={eu.nome} moderando={moderando} detalhe={detalhe} onOpen={abrirPost} onComment={comentar}
+      onAction={(id, acao) => { agir(id, acao); if (detalhe && (acao === 'apagar' || acao === 'remover')) voltar(); }} />
   );
 
   return (
@@ -85,8 +103,17 @@ export default function Gammagram() {
       </aside>
       <main>
         {postando && <NovaFoto onPublicar={async (...dados) => { const ok = await publicar(...dados); if (ok) setAba('all'); return ok; }} onFechar={() => setPostando(false)} />}
-        {visiveis.map((p) => <PostFoto key={`${p.id}-${eu.nome}`} post={p} eu={eu.nome} moderando={moderando} onAction={agir} onComment={comentar} />)}
-        {!visiveis.length && <p className="mute">{u.vazio}</p>}
+        {aberto === null ? (
+          <>
+            {visiveis.map((p) => cartao(p))}
+            {!visiveis.length && <p className="mute">{u.vazio}</p>}
+          </>
+        ) : (
+          <>
+            <button className="voltar" onClick={voltar}>← {u.voltar}</button>
+            {post ? cartao(post, true) : <p className="mute">{u.naoEncontrado}</p>}
+          </>
+        )}
       </main>
       <aside className="right"><Contas atual={eu.nome} contas={rede.contas} onTrocar={(n) => { setAba('all'); return trocar(n); }} /></aside>
     </div>

@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { alcance } from '../lib/alcance';
 import { useUI } from '../lib/ui';
+import { useIdioma } from './Idioma';
 import Icone from './Icone';
 
-export default function PostFoto({ post: p, eu, moderando, onAction, onComment }) {
+export default function PostFoto({ post: p, eu, moderando, onAction, onComment, onOpen, detalhe }) {
   const u = useUI();
+  const { lingua } = useIdioma();
   const [menu, setMenu] = useState(false);
   const [comentando, setComentando] = useState(false);
   const [texto, setTexto] = useState('');
@@ -16,9 +18,10 @@ export default function PostFoto({ post: p, eu, moderando, onAction, onComment }
   const enviar = () => { if (texto.trim()) { onComment(p.id, texto.trim()); setTexto(''); } };
 
   return (
-    <article className="foto-post">
+    <article className={`foto-post ${detalhe ? 'detalhado' : 'clicavel'}`}
+      onClick={(e) => { if (!detalhe && !e.target.closest('button,a,input,.dica,.mais') && !window.getSelection().toString()) onOpen(p.id); }}>
       <div className="topo-post">
-        <b>@{p.u}</b>
+        <span><b>@{p.u}</b> <a className="mute data" href={`/gammagram/${p.id}`} onClick={(e) => { e.preventDefault(); onOpen(p.id); }}>{new Date(p.criado).toLocaleDateString({ pt: 'pt-BR', en: 'en-US', es: 'es-ES' }[lingua])}</a></span>
         <div className="mais" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
           <button className="icone" aria-label={u.opcoes} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icone nome="mais" /></button>
           {menu && (
@@ -57,9 +60,9 @@ export default function PostFoto({ post: p, eu, moderando, onAction, onComment }
         {p.texto && <p><b>@{p.u}</b> {p.texto}</p>}
         {p.traduzido && <small className="mute">{u.traduzido}</small>}
         {(p.comentarios ?? []).map((c, i) => <p key={i}><b>@{c.u}</b> {c.texto}</p>)}
-        {comentando && !moderando && (
+        {(comentando || detalhe) && !moderando && (
           <div className="comentar">
-            <input autoFocus maxLength={280} placeholder={u.comentario} aria-label={u.comentario} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && enviar()} />
+            <input autoFocus={!detalhe} maxLength={280} placeholder={u.comentario} aria-label={u.comentario} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && enviar()} />
             <button onClick={enviar}>{u.enviar}</button>
           </div>
         )}
