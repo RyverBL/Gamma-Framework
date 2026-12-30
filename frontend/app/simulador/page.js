@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import Tutorial from '../../components/Tutorial';
 import Icone from '../../components/Icone';
 import { useIdioma } from '../../components/Idioma';
 
@@ -35,6 +36,7 @@ export default function Simulador() {
 
   return (
     <main className="escolhas">
+      <Tutorial />
       <h1>{t.titulo}</h1>
       <p>{t.sub}</p>
       <div>

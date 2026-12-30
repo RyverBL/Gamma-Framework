@@ -209,3 +209,8 @@ a.data:hover{text-decoration:underline}
 .banco th,.banco td{text-align:left;padding:9px;border-bottom:1px solid var(--line);white-space:nowrap}
 .banco code{font-size:.82rem;color:var(--ac)}
 .banco td img{width:56px;height:56px;object-fit:cover;border-radius:6px;display:block}
+.escolhas{position:relative}
+.abrir-tutorial{position:absolute;left:12px;top:12px}
+.nunca{display:flex;align-items:center;gap:8px;margin:12px 0}
+.chat-topo .perfil{margin-left:auto}
+.chat-topo details.perfil .contas{position:absolute;right:0;top:100%;z-index:6;width:min(100%,300px);box-shadow:0 12px 32px #0005}

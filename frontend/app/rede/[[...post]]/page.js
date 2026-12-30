@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import Aviso from '../../../components/Aviso';
 import Composer from '../../../components/Composer';
 import Contas from '../../../components/Contas';
 import Icone from '../../../components/Icone';
@@ -67,7 +66,6 @@ export default function Rede() {
 
   return (
     <div className="app">
-      <Aviso />
       <aside>
         <h1><img className="logo-y" src="/logo-y.png" alt="Y" /></h1>
         {menu('all', u.inicio, 'inicio')}

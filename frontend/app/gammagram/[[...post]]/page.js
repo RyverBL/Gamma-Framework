@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import Aviso from '../../../components/Aviso';
 import Contas from '../../../components/Contas';
 import Icone from '../../../components/Icone';
 import { useIdioma } from '../../../components/Idioma';
@@ -93,7 +92,6 @@ export default function Gammagram() {
 
   return (
     <div className="app gama">
-      <Aviso tipo="avisoGama" />
       <aside>
         <h1 className="marca-gama"><img src="/logo-gammagram.png" alt="" />Gammagram</h1>
         {menu('all', u.inicio, 'inicio')}

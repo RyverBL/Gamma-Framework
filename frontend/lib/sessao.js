@@ -45,6 +45,7 @@ export function useSessao(chave, inicial) {
   const [valor, setValor] = useState(() => memoria[chave]);
   useEffect(() => {
     (ouvintes[chave] ??= new Set()).add(setValor);
+    setValor(memoria[chave]); // ao trocar de chave, não mostra os dados da anterior
     carregar(chave, inicial).then(() => setValor(memoria[chave]));
     return () => ouvintes[chave].delete(setValor);
   }, [chave]);

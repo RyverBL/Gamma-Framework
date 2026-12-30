@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import Aviso from '../../components/Aviso';
 import Icone from '../../components/Icone';
 import { useIdioma } from '../../components/Idioma';
 import { TestesGerador } from '../../components/Testes';
-import { api, getToken } from '../../lib/api';
+import { api } from '../../lib/api';
+import Contas from '../../components/Contas';
 import { entrar } from '../../lib/conta';
 import { registrarGeracao } from '../../lib/registro';
 import { useSessao } from '../../lib/sessao';
@@ -27,16 +27,16 @@ export default function Gerador() {
   const t = textos[lingua];
   const [logado, setLogado] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [guardados, setItens] = useSessao('gerador', () => []); // dura enquanto o site estiver aberto
+  const [perfil, setPerfil] = useSessao('gerador-conta', () => ({ conta: 'daniel', contas: ['daniel', 'marina', 'leo', 'admin'] }));
+  const conta = perfil?.conta;
+  // cada conta tem a sua conversa
+  const [guardados, setItens] = useSessao(`gerador:${conta ?? 'daniel'}`, () => []); // dura enquanto o site estiver aberto
   const itens = guardados ?? [];
   const fim = useRef(null);
   // pedidos interrompidos por recarregar a página não ficam travando o envio
   const ocupado = itens.some((i) => i.gerando && Date.now() - i.id < 120_000);
 
-  useEffect(() => {
-    if (getToken()) setLogado(true);
-    else entrar('daniel').then(setLogado);
-  }, []);
+  useEffect(() => { if (conta) entrar(conta).then(setLogado); }, [conta]);
   useEffect(() => { fim.current?.scrollIntoView({ behavior: 'smooth' }); }, [itens]);
 
   async function gerar(texto = prompt) {
@@ -54,9 +54,19 @@ export default function Gerador() {
 
   return (
     <main className={`chat ${itens.length ? '' : 'vazio'}`}>
-      <Aviso tipo="avisoGerador" />
       <div className="chat-topo">
         <Link href="/simulador">← {t.voltar}</Link>
+        {perfil && (
+          <details className="perfil">
+            <summary>@{conta}</summary>
+            <Contas atual={conta} contas={perfil.contas} onTrocar={(nome) => {
+              const limpo = nome.trim().replace(/^@/, '').toLowerCase();
+              if (!/^[\p{L}\p{N}_]{2,15}$/u.test(limpo)) return false;
+              setPerfil((p) => ({ conta: limpo, contas: p.contas.includes(limpo) ? p.contas : [...p.contas, limpo] }));
+              return true;
+            }} />
+          </details>
+        )}
         <details><summary>{t.testes}</summary><TestesGerador /></details>
       </div>
 

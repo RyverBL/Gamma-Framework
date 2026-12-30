@@ -10,7 +10,7 @@ Situação de cada item: **Implementado**, **Simplificado** (versão reduzida ou
 |---|---|---|
 | `frontend` | Next.js com início, `/rede` e `/gerador` | Vercel |
 | `backend` | API em TypeScript (rede social e gerador) | Computador local, com Tailscale Funnel |
-| `database` | `schema.sql`, `gerador.sql`, `cascata.sql` | Neon (PostgreSQL com pgvector) |
+| `database` | `schema.sql` | Neon (PostgreSQL com pgvector) |
 
 Serviços externos: Cloudflare Workers AI (FLUX.1 schnell) gera as imagens e a Sightengine estima se uma imagem é artificial. A API roda localmente porque excedeu a memória do plano gratuito do Render.
 
@@ -46,73 +46,45 @@ A "correspondência visual" é obtida em cascata, do teste mais barato ao mais c
 
 O TrustMark é lido na imagem como chegou e nas rotações de 90, 180 e 270 graus. O código só vale se existir no registro.
 
-## Camadas do framework
+## Simulador (estado atual)
 
-### Transversal: garantias fundamentais (Simplificado)
-A autoria fica em tabela separada, sem índice por usuário, e nunca é devolvida à rede social. O autor pode contestar o rótulo e casos ambíguos vão para uma pessoa. Não há controle de acesso por papéis no banco, e a imagem sem vínculo é enviada à Sightengine, uma empresa externa.
+| Página | O que faz |
+|---|---|
+| `/simulador` | Escolha da aplicação e tutorial com páginas |
+| `/gerador` | Chat de geração, com conta selecionável e uma conversa por conta |
+| `/rede` | Y: textos, fotos, respostas e página de cada post |
+| `/gammagram` | Rede de fotos com legenda, curtidas e comentários |
+| `/banco` | Identificadores, circulação, cofre, interoperabilidade e auditoria da sessão |
+| `/documentacao` | Teoria do framework e funcionamento do simulador |
 
-### 1. Governança
-| Item | Situação | Como funciona |
+Posts, contas e a página do banco ficam no navegador até o site ser fechado. A API ainda grava no Neon os identificadores das imagens geradas e o log. Interface em português, inglês e espanhol, com tema claro e escuro e tradução automática dos posts.
+
+### Score de risco e alcance
+
+| Score | Situação | Alcance |
 |---|---|---|
-| Limites legais | Simplificado | Regras fixas no código |
-| Filtragem de dataset | Não implementado | O modelo de geração vem pronto |
-| Guardrails de prompt | Simplificado | Lista em inglês e português, com reunião de letras soltas. Ainda contornável por paráfrases e troca de letras por números |
-| Teste de modelo | Simplificado | `npm run testar-guardrails`, com casos fixos |
+| 0 | Sem sinais de IA | 100% |
+| 1 | C2PA válido | 100% |
+| 2 | Sem C2PA válido, confirmada por TrustMark e identificador visual | 100% |
+| 3 | C2PA válido ou foto real, com tema sensível | 60% até revisão |
+| 4 | Sem C2PA válido, com tema sensível | 60% até revisão |
+| 5 | Só um identificador ou suspeita do detector | Retido para revisão |
 
-#### Palavras que bloqueiam a geração
+Imagens bloqueadas não são publicadas. O percentual é definido pela API (`ALCANCE_REDUZIDO`).
 
-Definidas em `REGRAS` (`backend/src/gerador.ts`). O pedido é recusado antes de chegar ao modelo e a recusa entra no log.
+### Listas de palavras
+Os pedidos proibidos estão em `backend/src/guardrails.ts`. Os temas sensíveis (eleição, voto, urna, vacina, saúde, surto, pix, investimento, urgente, golpe) estão em `backend/src/framework/regras.ts`.
 
-As regras estão em `backend/src/guardrails.ts`, em inglês e português, nas categorias conteúdo sexual, figuras públicas, fraude e violência. Acentos e maiúsculas são ignorados, e letras soltas ("n u d e") são reunidas. Pedidos como "pessoa sem roupa" ou "nud3" ainda passam.
+### Camadas
 
-#### Palavras que geram alerta na publicação
-
-Definidas em `SENSIVEL` (`backend/src/index.ts`): `eleic*`, `voto`, `urna`, `vacina*`, `saude`, `surto`, `pix`, `investi*`, `urgente`, `golpe`.
-
-O alerta só vale para a legenda de imagens identificadas como IA. O post passa a ter risco alto, com alcance limitado e revisão do moderador, sem ser recusado.
-
-O asterisco indica que variações também contam (`eleic*` inclui "eleição" e "eleições"). Maiúsculas e acentos são ignorados.
-
-
-### 2. Identificação
-| Item | Situação | Como funciona |
-|---|---|---|
-| Watermarking invisível | Implementado com TrustMark Q | Código de 61 bits com correção BCH_5, registrado no C2PA como soft binding |
-| C2PA | Implementado, com certificado de teste | Manifesto de criação com vínculo ao TrustMark, validação de qualquer arquivo e cadeia de edições na publicação. Distingue assinatura válida de emissor confiável (lista local), e o manifesto é recuperável pelo código do TrustMark em `/c2pa/manifestos/:codigo`. O certificado não está na lista oficial do C2PA. |
-| Perceptual ID | Implementado | PDQ, o hash do Meta ThreatExchange, complementado por SSCD e ORB |
-| Armazenamento | Simplificado | `gerador.midias` não permite alteração nem exclusão; `gerador.autoria` e `gerador.indice` não têm essa trava |
-
-### 3. Mediação
-| Item | Situação | Como funciona |
-|---|---|---|
-| Verificação de identificadores | Implementado | Sobre o arquivo original, antes da compressão |
-| Análise de veracidade | Simplificado | Escore da Sightengine, usado quando não há vínculo com o registro |
-| Análise de risco | Simplificado | IA com tema sensível na legenda é risco alto; IA sem esse tema, moderado; demais, baixo. Não considera o histórico da conta |
-| Registro de circulação | Implementado | Log em JSON encadeado por SHA-256 |
-
-O escore do detector nunca condena sozinho: acima de `LIMIAR`, o post recebe um alerta, fica retido e vai para revisão humana.
-
-### 4. Controle
-| Item | Situação | Como funciona |
-|---|---|---|
-| Rótulo de IA | Implementado | "Gerado por IA" na interface |
-| Controle de alcance | Simplificado | Risco alto ou caso parcial fica visível só para o autor e moderadores, e fora das hashtags em alta |
-| Varredura algorítmica | Não implementado | Posts já publicados não são reavaliados |
-
-### 5. Resposta
-| Item | Situação | Como funciona |
-|---|---|---|
-| Canal de denúncia | Implementado | Botões Denunciar e Contestar |
-| Revisão humana | Simplificado | Moderador mantém ou remove, sem mapas de calor |
-| Bloqueio de reupload | Implementado | A imagem removida entra no índice e é buscada pela mesma cascata |
-| Cofre forense | Simplificado | Tabela sem alteração nem exclusão. Guarda o arquivo bruto, inclusive metadados, e não é WORM. O bruto de cada post fica em `originais` enquanto o post existir |
-
-### 6. Responsabilidade
-| Item | Situação | Como funciona |
-|---|---|---|
-| Relatório de transparência | Simplificado | `/transparencia` mostra contagem de eventos e a integridade do log |
-| API de interoperabilidade | Não implementado | Há uma única plataforma |
-| Cold storage de auditoria | Simplificado | O mesmo log do banco, com cadeia de hashes em vez de árvore de Merkle e sem política de retenção |
+| Camada | No protótipo |
+|---|---|
+| Governança | Lista de palavras e testes fixos. Sem filtragem de dataset |
+| Identificação | TrustMark Q, C2PA com certificado de teste, PDQ, SSCD e ORB |
+| Mediação | Verificação em cascata, detector externo, score e registro encadeado |
+| Controle | Rótulo com explicação e alcance reduzido. Sem varredura algorítmica |
+| Resposta | Denúncia, contestação, moderação, bloqueio e cofre |
+| Responsabilidade | Log verificável. Interoperabilidade ainda não implementada |
 
 ## Pré-requisitos
 
@@ -121,8 +93,7 @@ Node.js 22 ou superior, Git (com Git Bash) e Tailscale.
 ## Configuração
 
 ### 1. Banco (Neon)
-No SQL Editor, rode `database/schema.sql` depois `database/gerador.sql` e `database/cascata.sql` `database/procedencia.sql` e `database/originais.sql`.
-Se já existir uma versão antiga do gerador, rode antes `drop schema gerador cascade; delete from bloqueio;` (apaga o registro de imagens e a lista de bloqueio).
+No SQL Editor de um banco vazio, rode `database/schema.sql`.
 
 ### 2. `backend/.env`
 
@@ -163,12 +134,8 @@ Teste `https://SEU-ENDERECO.ts.net/transparencia`. Para desligar: `tailscale fun
 ### 5. Front (Vercel)
 Root Directory `frontend` e variável `NEXT_PUBLIC_API_URL` com o endereço do Funnel, **sem barra no final**. Depois de mudar a variável, faça Redeploy.
 
-### 6. Moderador
-Crie uma conta no site e rode no Neon:
-
-```sql
-update usuarios set moderador=true where nome='seu_usuario';
-```
+### 6. Contas e moderação
+Não há senha. Escolha `@daniel`, `@marina`, `@leo` ou `@admin`, ou crie um @ novo. Só `@admin` modera.
 
 ## Problemas comuns
 
@@ -193,11 +160,11 @@ Repita a correção sempre que um `npm install` trouxer o erro de volta.
 | Mudou o `.env` | Reinicie a API |
 
 ## Roteiro de teste
-1. Gere `a flooded city street` e baixe a imagem.
-2. Publique com o texto "urgente, eleição": deve sair rotulada e com alcance limitado.
-3. Em Moderação, remova o post e reenvie a imagem: deve ser bloqueada.
+1. Em `/gerador`, crie `a flooded city street` e baixe a imagem.
+2. Publique no Y ou no Gammagram com o texto "urgente, eleição": deve ter alcance de 60%.
+3. Entre como `@admin`, abra Moderação e remova. Reenvie a imagem: deve ser bloqueada.
 4. Publique uma foto sua: deve passar.
-5. Gere outra imagem, recorte uma parte e publique: deve ir para Moderação.
+5. Abra `/banco` e veja os registros e a verificação da auditoria.
 
 ## Bateria de testes
 
@@ -218,7 +185,7 @@ As regras de publicação e moderação ficam em `backend/src/framework/regras.t
 
 | Rota | Envia | Recebe |
 |---|---|---|
-| `POST /framework/v1/avaliar` | `{ "texto": "...", "img": "data:image/..." }` | `publicar`, `motivo` ou `ia`, `score`, `retido`, `procedencia`, `imagem` |
-| `POST /framework/v1/revisar` | `{ "decisao": "manter" ou "remover", "img": "arquivo original", "ia": true }` | `score` |
+| `POST /framework/v1/avaliar` | `{ "texto": "...", "img": "data:image/..." }` | `publicar`, `motivo` ou `ia`, `score`, `alcance` (100, 60 ou 0), `retido`, `procedencia`, `imagem` |
+| `POST /framework/v1/revisar` | `{ "decisao": "manter" ou "remover", "img": "arquivo original", "ia": true }` | `score`, `alcance` |
 
-A rede guarda contas, posts e o arquivo original enquanto o post existir.
+A rede deve limitar a distribuição do post ao percentual em `alcance` (ajustável em `ALCANCE_REDUZIDO`), sem conhecer os scores. A rede guarda contas, posts e o arquivo original enquanto o post existir.
